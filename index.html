@@ -146,30 +146,39 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
 (function(){
 "use strict";
 var KEY="bm_register_v1";
-var MODS=[{name:"Oat milk",price:75},{name:"Extra shot",price:100},{name:"Vanilla",price:75},{name:"Decaf",price:0}];
-function m(){return JSON.parse(JSON.stringify(MODS));}
+/* MENU_VER: raise this number whenever the built-in menu below changes. A device whose saved
+   menu is older swaps to the new built-in menu on its next load (saved orders are kept, but
+   menu edits made on that device are replaced). */
+var MENU_VER=2;
+var CONE=[{name:"Waffle cone",price:150},{name:"Dipped cone",price:100},{name:"Sprinkles",price:50},{name:"Extra topping",price:75}];
+var SHAKE=[{name:"Whipped cream",price:50},{name:"Extra scoop",price:200}];
+var COFFEE=[{name:"Oat milk",price:75},{name:"Extra shot",price:100}];
+function m(a){return JSON.parse(JSON.stringify(a));}
 var uidN=0;
 function uid(){return Date.now().toString(36)+(uidN++).toString(36)+Math.random().toString(36).slice(2,6);}
 function defaults(){
+  /* SAMPLE ice-cream menu: names and prices are placeholders until the shop's real menu arrives. */
   var raw=[
-    ["Coffee","Drip Coffee",275,0],["Coffee","Americano",350,1],["Coffee","Espresso",300,1],["Coffee","Latte",475,1],
-    ["Coffee","Cappuccino",450,1],["Coffee","Flat White",450,1],["Coffee","Mocha",525,1],
-    ["Tea","Tea",300,0],["Tea","Chai Latte",500,1],["Tea","Matcha Latte",550,1],
-    ["Cold","Iced Latte",525,1],["Cold","Cold Brew",450,0],["Cold","Milkshake",700,0],
-    ["Food","Croissant",375,0],["Food","Muffin",350,0],["Food","Cookie",275,0],["Food","Breakfast Sandwich",750,0]
+    ["Ice cream","Kids scoop",400,CONE],["Ice cream","Single scoop",550,CONE],["Ice cream","Double scoop",750,CONE],["Ice cream","Triple scoop",950,CONE],
+    ["Treats","Milkshake",800,SHAKE],["Treats","Sundae",850,SHAKE],["Treats","Float",700,null],["Treats","Affogato",650,null],["Treats","Ice cream sandwich",600,null],
+    ["Drinks","Coffee",300,COFFEE],["Drinks","Latte",500,COFFEE],["Drinks","Hot chocolate",450,null],["Drinks","Bottled water",250,null],
+    ["Take home","Pint",1200,null],["Take home","Quart",2000,null],["Take home","Waffle cones, 6-pack",600,null]
   ];
   return {
     settings:{shop:"Broken Milk",taxName:"HST",taxRate:13},
-    menu:raw.map(function(r){return {id:uid(),cat:r[0],name:r[1],price:r[2],tax:true,mods:r[3]?m():[]};}),
+    menu:raw.map(function(r){return {id:uid(),cat:r[0],name:r[1],price:r[2],tax:true,mods:r[3]?m(r[3]):[]};}),
+    menuVer:MENU_VER,
     orders:[],seq:1,cart:[]
   };
 }
-var S, storageOk=true;
+var S, storageOk=true, menuUpdated=false;
 function load(){
   var d=defaults();
   try{
     var t=localStorage.getItem(KEY);
-    if(t){var o=JSON.parse(t);if(o&&o.menu&&o.settings){S=o;S.orders=S.orders||[];S.cart=S.cart||[];S.seq=S.seq||1;return;}}
+    if(t){var o=JSON.parse(t);if(o&&o.menu&&o.settings){S=o;S.orders=S.orders||[];S.cart=S.cart||[];S.seq=S.seq||1;
+      if(!(S.menuVer>=MENU_VER)){S.menu=d.menu;S.menuVer=MENU_VER;menuUpdated=true;}
+      return;}}
   }catch(e){storageOk=false;}
   S=d;
 }
@@ -382,7 +391,7 @@ function doRestore(){
   if(!o){toast("That doesn't look like a backup. Copy all of it and try again.");return;}
   var n=(o.orders||[]).length;
   ask("Restore this backup?","This device's menu, settings and saved orders will be replaced with the backup ("+o.menu.length+" menu items, "+n+" orders).","Restore",function(){
-    o.orders=o.orders||[];o.cart=[];o.seq=o.seq||1;S=o;save();
+    o.orders=o.orders||[];o.cart=[];o.seq=o.seq||1;if(!(o.menuVer>=MENU_VER))o.menuVer=MENU_VER;S=o;save();
     $("shop").textContent=S.settings.shop;renderSettings();toast("Backup restored");
   });
 }
@@ -441,6 +450,7 @@ document.addEventListener("click",function(e){
 load();save();
 $("shop").textContent=S.settings.shop;
 renderRegister();
+if(menuUpdated)toast("Menu updated");
 /* Offline copy when hosted on its own site (not inside the Claude link). */
 try{if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!window.claude&&window.top===window)navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}
 })();
