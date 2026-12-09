@@ -3,13 +3,15 @@
 Shared notes for this project. Add lasting facts and Kyle's decisions here and commit.
 
 ## State (Dec 9 2026)
-- index.html v1 came from the Salesbot project (thread #87). Live copy: https://claude.ai/artifact/Y6wjt1r32qqYuy64Pnv4yA (shared by Kyle ~3:06 PM Dec 9).
+- index.html v1 came from the Salesbot project (thread #87).
+- Shop address: https://broknmilk.kylekhan.com (Cloudflare Pages, auto-deploys on every merge to main). The old Claude link https://claude.ai/artifact/Y6wjt1r32qqYuy64Pnv4yA still works and has the same version as of Dec 9; it no longer needs republishing once the shop is on the new address.
+- Open item (thread #1): confirm the shop device uses the new address (Add to Home screen), and carry data over with Copy backup / Restore only if they used the old link.
 - Next steps: see the handoff in handoffs/.
 
 ## Hosting (thread #1, Dec 9)
 - Cloudflare Pages project builds from main with build command `sh build.sh` and output folder `dist`. build.sh copies only the app files (index.html, sw.js, manifest.webmanifest, icon.svg, _headers), so NOTES.md and handoffs/ are never published.
 - Pages project: brokn-milk-pos (Kyle's Cloudflare account, created via "Continue to Pages" legacy link, not the Workers flow, because Workers custom domains need DNS on Cloudflare). Live at https://brokn-milk-pos.pages.dev since Dec 9 6:08 PM.
-- Custom domain broknmilk.kylekhan.com = CNAME at Porkbun, host broknmilk -> brokn-milk-pos.pages.dev. Status Dec 9 6:10 PM: Kyle adding it now; update when Active.
+- Custom domain broknmilk.kylekhan.com = CNAME at Porkbun, host broknmilk -> brokn-milk-pos.pages.dev. Live: Kyle confirmed https://broknmilk.kylekhan.com loads, Dec 9 6:53 PM. (kylekhan.com apex ALIAS forward to kylekhan.ca at Porkbun doesn't interfere.)
 - sw.js gives an offline copy on the own domain only (not inside the Claude link). It is network first, so a new deploy shows up on the next load with Wi-Fi.
 - Carry-over: Settings tab has "Copy backup" / "Restore from backup" (JSON text of the whole bm_register_v1 data, cart left out). Use it to move the menu and orders from the Claude link to the new address, or to push a menu to the shop device.
 - The Claude link is kept working (republished with the same changes) until the shop is on the new address.
