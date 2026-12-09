@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Broken Milk Register</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3a34">
 <meta name="claude:search" content="A simple touch-screen register for a cafe counter. Staff tap menu items to build an order and see the subtotal, tax and total to key into a separate card terminal. It keeps a tally of the day's orders with a CSV export and has an editable menu. It takes no payments. Also called a point of sale, POS, till or order pad.">
 <style>
 :root{
@@ -62,7 +64,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .btn:disabled{opacity:.4}
 @media (max-width:760px){
   #v-register{flex-direction:column}
-  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:52vh}
+  .left{min-height:0}
+  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:50vh}
+  .sum .total{font-size:28px}
   header h1{max-width:100%}
   nav{margin-left:0;width:100%}
   nav button{flex:1;padding:10px 6px}
@@ -300,8 +304,8 @@ function exportCsv(all){
     document.body.appendChild(a);a.click();a.remove();toast("Saved "+name);
   }catch(e){fallback();}
 }
-function copyText(t){
-  function old(){var ta=$("csvText");if(ta){ta.select();try{document.execCommand("copy");toast("Copied");}catch(e){toast("Select the text and copy it.");}}}
+function copyText(t,box){
+  function old(){var ta=$(box||"csvText");if(ta){ta.select();try{document.execCommand("copy");toast("Copied");}catch(e){toast("Select the text and copy it.");}}}
   try{navigator.clipboard.writeText(t).then(function(){toast("Copied");},old);}catch(e){old();}
 }
 
@@ -355,7 +359,32 @@ function renderSettings(){
     '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label>'+
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
     '<h3>Data</h3><p class="note">The menu and the day\'s orders are kept in this browser on this tablet only. Export the day on the Today tab before closing up. This screen takes no payments and stores no card details.</p>'+
+    '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
+    '<div class="row"><button class="btn" data-act="backup">Copy backup</button><button class="btn" data-act="restore">Restore from backup</button></div><div id="bkBox"></div>'+
     '<div class="row"><button class="btn" data-act="resetno">Restart order numbers at 1</button><button class="btn danger" data-act="wipeorders">Delete all saved orders</button><button class="btn danger" data-act="resetmenu">Reset menu to placeholders</button></div>';
+}
+
+function backupText(){var o=JSON.parse(JSON.stringify(S));o.cart=[];return JSON.stringify({bm_backup:1,at:Date.now(),data:o});}
+function showBackup(){
+  $("bkBox").innerHTML='<p class="note">Copy all of this text and paste it into Restore on the other device.</p><textarea class="csv" readonly id="bkText"></textarea><div class="row"><button class="btn" data-act="copybk">Copy</button></div>';
+  $("bkText").value=backupText();
+}
+function showRestore(){
+  $("bkBox").innerHTML='<p class="note">Paste the backup text below. It replaces this device\'s menu, settings and saved orders.</p><textarea class="csv" id="rsText"></textarea><div class="row"><button class="btn dark" data-act="dorestore">Restore</button></div>';
+}
+function parseBackup(t){
+  try{var o=JSON.parse(String(t).trim());if(o&&o.data)o=o.data;
+    if(o&&Array.isArray(o.menu)&&o.settings&&typeof o.settings==="object")return o;}catch(e){}
+  return null;
+}
+function doRestore(){
+  var o=parseBackup($("rsText").value);
+  if(!o){toast("That doesn't look like a backup. Copy all of it and try again.");return;}
+  var n=(o.orders||[]).length;
+  ask("Restore this backup?","This device's menu, settings and saved orders will be replaced with the backup ("+o.menu.length+" menu items, "+n+" orders).","Restore",function(){
+    o.orders=o.orders||[];o.cart=[];o.seq=o.seq||1;S=o;save();
+    $("shop").textContent=S.settings.shop;renderSettings();toast("Backup restored");
+  });
 }
 
 /* ---------- events ---------- */
@@ -399,6 +428,10 @@ document.addEventListener("click",function(e){
       S.settings.taxName=$("sTaxName").value.trim()||"Tax";
       var r=parseFloat($("sTaxRate").value);S.settings.taxRate=isFinite(r)&&r>=0&&r<100?r:13;
       save();$("shop").textContent=S.settings.shop;renderSettings();toast("Settings saved");break;
+    case "backup":showBackup();break;
+    case "copybk":copyText($("bkText").value,"bkText");break;
+    case "restore":showRestore();break;
+    case "dorestore":doRestore();break;
     case "resetno":ask("Restart order numbers?","The next order will be #1.","Restart",function(){S.seq=1;save();toast("Next order is #1");});break;
     case "wipeorders":ask("Delete all saved orders?","Export first if you need them. This cannot be undone.","Delete orders",function(){S.orders=[];save();toast("Orders deleted");});break;
     case "resetmenu":ask("Reset the menu?","Your menu changes will be replaced with the placeholder items.","Reset menu",function(){S.menu=defaults().menu;save();toast("Menu reset");});break;
@@ -408,6 +441,8 @@ document.addEventListener("click",function(e){
 load();save();
 $("shop").textContent=S.settings.shop;
 renderRegister();
+/* Offline copy when hosted on its own site (not inside the Claude link). */
+try{if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!window.claude&&window.top===window)navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}
 })();
 </script>
 </body>

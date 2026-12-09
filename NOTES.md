@@ -6,6 +6,14 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - index.html v1 came from the Salesbot project (thread #87). Live copy: https://claude.ai/artifact/Y6wjt1r32qqYuy64Pnv4yA (shared by Kyle ~3:06 PM Dec 9).
 - Next steps: see the handoff in handoffs/.
 
+## Hosting (thread #1, Dec 9)
+- Cloudflare Pages project builds from main with build command `sh build.sh` and output folder `dist`. build.sh copies only the app files (index.html, sw.js, manifest.webmanifest, icon.svg, _headers), so NOTES.md and handoffs/ are never published.
+- Custom domain broknmilk.kylekhan.com = CNAME at Porkbun pointing to the Pages project's *.pages.dev address. Status: see below, update when live.
+- sw.js gives an offline copy on the own domain only (not inside the Claude link). It is network first, so a new deploy shows up on the next load with Wi-Fi.
+- Carry-over: Settings tab has "Copy backup" / "Restore from backup" (JSON text of the whole bm_register_v1 data, cart left out). Use it to move the menu and orders from the Claude link to the new address, or to push a menu to the shop device.
+- The Claude link is kept working (republished with the same changes) until the shop is on the new address.
+- Phone width: below 760 px the item grid scrolls and the order panel (total + Done) stays on screen.
+
 ## Decisions (Kyle, Dec 9)
 - Host at broknmilk.kylekhan.com. kylekhan.com DNS is at Porkbun. Plan: Cloudflare Pages deploying main (works with a private repo; subdomain via CNAME at Porkbun). Not set up yet. Switch the shop over before they rely on the Claude link, since a new address starts saved data fresh.
 - The shop tablet will sit on the shop's Wi-Fi and may join Kyle's tailnet for remote management. Before it joins, it must be tagged and ACL-blocked from Big Bertha, lil-bro and Strata (AI Platform request).
