@@ -17,6 +17,11 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - The Claude link is kept working (republished with the same changes) until the shop is on the new address.
 - Phone width: below 760 px the item grid scrolls and the order panel (total + Done) stays on screen.
 
+## Menu pushes (thread #1, Dec 9)
+- index.html has MENU_VER (saved as menuVer in bm_register_v1). Raise it whenever the built-in menu changes: every device with an older menuVer swaps to the new built-in menu on next load and keeps its orders. Menu edits made on a device are replaced by the next push, so tell the shop to send changes to Kyle rather than keep their own edits, or don't bump MENU_VER.
+- Restoring a backup marks it current, so it is not overwritten on the next load.
+- MENU_VER 2 (Dec 9): SAMPLE ice-cream menu (scoops with cone add-ons, treats, drinks, take-home). Prices made up. Waiting on Kyle for the real menu and prices.
+
 ## Decisions (Kyle, Dec 9)
 - Host at broknmilk.kylekhan.com. kylekhan.com DNS is at Porkbun. Plan: Cloudflare Pages deploying main (works with a private repo; subdomain via CNAME at Porkbun). Not set up yet. Switch the shop over before they rely on the Claude link, since a new address starts saved data fresh.
 - The shop tablet will sit on the shop's Wi-Fi and may join Kyle's tailnet for remote management. Before it joins, it must be tagged and ACL-blocked from Big Bertha, lil-bro and Strata (AI Platform request).
