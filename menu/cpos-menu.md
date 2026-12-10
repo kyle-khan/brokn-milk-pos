@@ -77,3 +77,58 @@ Sugar Cone and Homemade Waffle. Categories: Food, Beverage, Retail.
 - Kiddie has no modifier group, while the other scoop sizes have Ice Cream Mods. Probably an oversight.
 - Double has no Sugar Cone option.
 - Tomatoes is saved with a leading space in its name in CPOS.
+
+## Screen layout (from CPOS Menu Manager)
+
+Category order: Food, Beverage, Retail. CPOS also has an **Open Item** button
+first (staff type a custom price), in its own "Open Item" category.
+
+Button order and colours, in Menu Manager order (text colour on background colour).
+The Menu Items list in CPOS shows Retail in a different order; Menu Manager is the
+one Kyle pointed to as the layout.
+
+| # | Category | Item | Text | Background |
+|---|---|---|---|---|
+| 1 | Open Item | Open Item | | |
+| 2 | Food | Kiddie | #ffffff | #008080 |
+| 3 | Food | Double Kiddie | #ffffff | #cd843f |
+| 4 | Food | Single | #ffffff | #546b2f |
+| 5 | Food | Double | #ffffff | #ff9f00 |
+| 6 | Food | Pint | #ffffff | #ff7e50 |
+| 7 | Food | Cookie | #000000 | #ffffff |
+| 8 | Food | Banana cake | #ffffff | #ff1392 |
+| 9 | Food | Croissant | #000000 | #c8c831 |
+| 10 | Food | Meatball | #000000 | #f7513e |
+| 11 | Food | Sandwich | #000000 | #ff6719 |
+| 12 | Beverage | Barbet Sparkling Water | #ffffff | #ed2fc0 |
+| 13 | Beverage | San Pellegrino Sparkling Water | #ffffff | #8a2be2 |
+| 14 | Beverage | Flow Flat Water | #ffffff | #b0c3de |
+| 15 | Beverage | Mexican Cola | #ffffff | #800000 |
+| 16 | Beverage | regular coffee | #ffffff | #7a4d23 |
+| 17 | Beverage | Tea | #ffffff | #d3db21 |
+| 18 | Beverage | Kombucha | #000000 | #ad6ce1 |
+| 19 | Beverage | Hot Chocolate | #000000 | #da882c |
+| 20 | Retail | Altoids Mints | #ffffff | #1dba78 |
+| 21 | Retail | Anchovies | #ffffff | #00bfff |
+| 22 | Retail | Soccer suckers | #ffffff | #107c0d |
+| 23 | Retail | Hamburger | #ffffff | #ff9f7a |
+| 24 | Retail | Ramen | #ffffff | #8fbc8f |
+| 25 | Retail | Rapini | #ffffff | #00ffff |
+| 26 | Retail | Grilled Peppers | #ffffff | #546b2f |
+| 27 | Retail | Rap Snacks | #ffffff | #2f4f4f |
+| 28 | Retail | Tomatoes | #ffffff | #f41d5d |
+| 29 | Retail | Toxic Waste | #ffffff | #fa8072 |
+| 30 | Retail | Gum Tape | #ffffff | #e592e1 |
+| 31 | Retail | Mystery Bag | #ffffff | #7839db |
+| 32 | Retail | Peanuts | #ffffff | #e5ba9c |
+| 33 | Retail | Chupa Chups Sucker | #ffffff | #7ee07c |
+| 34 | Retail | Olive Oil | #ffffff | #c71585 |
+| 35 | Retail | Mastic Gum | #ffffff | #93242a |
+| 36 | Retail | Mad Science Chews | #ffffff | #f433be |
+| 37 | Retail | Yo-Yo Candy | #ffffff | #18bcf2 |
+| 38 | Retail | Pally's Chips | #ffffff | #d82121 |
+| 39 | Retail | Soul Chocolate | #ffffff | #ea7409 |
+
+Modifier group colours: Ice Cream Mods #ffffff on #39333d, Hot Chocolate Mod #ffffff on #3A333D.
+Order inside Ice Cream Mods: Chocolate Shot, Caramel Shot, Sprinkles.
+No kitchen instructions are set up.
