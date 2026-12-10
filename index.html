@@ -39,6 +39,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .item b{font-size:16px;line-height:1.2}
 .item span{color:var(--muted);font-variant-numeric:tabular-nums}
 .item small{color:var(--accent);font-weight:600}
+.item.colored{border-color:rgba(0,0,0,.12)}
+.item.colored span,.item.colored small{color:inherit;opacity:.9}
+.item.open{border:2px dashed var(--line);background:transparent}
+.cats button.on{box-shadow:inset 0 0 0 3px var(--ink)}
 .cart{width:370px;flex:none;background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 .cart h2{margin:0;padding:12px 14px;font-size:15px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
 .lines{flex:1;overflow-y:auto;min-height:60px}
@@ -149,29 +153,37 @@ var KEY="bm_register_v1";
 /* MENU_VER: raise this number whenever the built-in menu below changes. A device whose saved
    menu is older swaps to the new built-in menu on its next load (saved orders are kept, but
    menu edits made on that device are replaced). */
-var MENU_VER=4;
+var MENU_VER=5;
 function m(a){return JSON.parse(JSON.stringify(a));}
 var uidN=0;
 function uid(){return Date.now().toString(36)+(uidN++).toString(36)+Math.random().toString(36).slice(2,6);}
 function defaults(){
-  /* Broken Milk's menu as set up in their old register (Dec 2026, see menu/cpos-menu.md). All items HST.
+  /* Broken Milk's menu and button layout as set up in their old register (Dec 2026, see menu/cpos-menu.md). All items HST.
      Cup and sugar cone are the base price; a homemade waffle adds $2.00. */
   var WAFFLE=[{name:"Homemade waffle",price:200}];
   var SCOOP=WAFFLE.concat([{name:"Chocolate shot",price:50},{name:"Caramel shot",price:50},{name:"Sprinkles",price:0}]);
   var HOTCHOC=[{name:"Whipped cream",price:75}];
+  /* Button order and colours copied from the old register's layout: [category, name, price, add-ons, text, background]. */
   var raw=[
-    ["Food","Kiddie",550,WAFFLE],["Food","Double Kiddie",800,SCOOP],["Food","Single",650,SCOOP],["Food","Double",1000,SCOOP],["Food","Pint",1795],
-    ["Food","Banana cake",425],["Food","Cookie",375],["Food","Croissant",400],["Food","Meatball",545],["Food","Sandwich",1395],
-    ["Beverage","Barbet Sparkling Water",375],["Beverage","San Pellegrino Sparkling Water",250],["Beverage","Flow Flat Water",250],["Beverage","Mexican Cola",425],
-    ["Beverage","Regular coffee",285],["Beverage","Tea",395],["Beverage","Kombucha",475],["Beverage","Hot Chocolate",550,HOTCHOC],
-    ["Retail","Altoids Mints",500],["Retail","Anchovies",950],["Retail","Pally's Chips",250],["Retail","Mystery Bag",350],["Retail","Hamburger",150],
-    ["Retail","Ramen",265],["Retail","Rapini",1125],["Retail","Grilled Peppers",1250],["Retail","Soul Chocolate",525],["Retail","Mad Science Chews",350],
-    ["Retail","Rap Snacks",200],["Retail","Tomatoes",750],["Retail","Toxic Waste",325],["Retail","Gum Tape",350],["Retail","Yo-Yo Candy",300],
-    ["Retail","Soccer suckers",175],["Retail","Peanuts",225],["Retail","Chupa Chups Sucker",25],["Retail","Olive Oil",7000],["Retail","Mastic Gum",500]
+    ["Food","Kiddie",550,WAFFLE,"#ffffff","#008080"],["Food","Double Kiddie",800,SCOOP,"#ffffff","#cd843f"],["Food","Single",650,SCOOP,"#ffffff","#546b2f"],
+    ["Food","Double",1000,SCOOP,"#ffffff","#ff9f00"],["Food","Pint",1795,null,"#ffffff","#ff7e50"],["Food","Cookie",375,null,"#000000","#ffffff"],
+    ["Food","Banana cake",425,null,"#ffffff","#ff1392"],["Food","Croissant",400,null,"#000000","#c8c831"],["Food","Meatball",545,null,"#000000","#f7513e"],
+    ["Food","Sandwich",1395,null,"#000000","#ff6719"],
+    ["Beverage","Barbet Sparkling Water",375,null,"#ffffff","#ed2fc0"],["Beverage","San Pellegrino Sparkling Water",250,null,"#ffffff","#8a2be2"],
+    ["Beverage","Flow Flat Water",250,null,"#ffffff","#b0c3de"],["Beverage","Mexican Cola",425,null,"#ffffff","#800000"],["Beverage","Regular coffee",285,null,"#ffffff","#7a4d23"],
+    ["Beverage","Tea",395,null,"#ffffff","#d3db21"],["Beverage","Kombucha",475,null,"#000000","#ad6ce1"],["Beverage","Hot Chocolate",550,HOTCHOC,"#000000","#da882c"],
+    ["Retail","Altoids Mints",500,null,"#ffffff","#1dba78"],["Retail","Anchovies",950,null,"#ffffff","#00bfff"],["Retail","Soccer suckers",175,null,"#ffffff","#107c0d"],
+    ["Retail","Hamburger",150,null,"#ffffff","#ff9f7a"],["Retail","Ramen",265,null,"#ffffff","#8fbc8f"],["Retail","Rapini",1125,null,"#ffffff","#00ffff"],
+    ["Retail","Grilled Peppers",1250,null,"#ffffff","#546b2f"],["Retail","Rap Snacks",200,null,"#ffffff","#2f4f4f"],["Retail","Tomatoes",750,null,"#ffffff","#f41d5d"],
+    ["Retail","Toxic Waste",325,null,"#ffffff","#fa8072"],["Retail","Gum Tape",350,null,"#ffffff","#e592e1"],["Retail","Mystery Bag",350,null,"#ffffff","#7839db"],
+    ["Retail","Peanuts",225,null,"#ffffff","#e5ba9c"],["Retail","Chupa Chups Sucker",25,null,"#ffffff","#7ee07c"],["Retail","Olive Oil",7000,null,"#ffffff","#c71585"],
+    ["Retail","Mastic Gum",500,null,"#ffffff","#93242a"],["Retail","Mad Science Chews",350,null,"#ffffff","#f433be"],["Retail","Yo-Yo Candy",300,null,"#ffffff","#18bcf2"],
+    ["Retail","Pally's Chips",250,null,"#ffffff","#d82121"],["Retail","Soul Chocolate",525,null,"#ffffff","#ea7409"]
   ];
   return {
     settings:{shop:"Broken Milk",taxName:"HST",taxRate:13},
-    menu:raw.map(function(r){return {id:uid(),cat:r[0],name:r[1],price:r[2],tax:true,mods:r[3]?m(r[3]):[]};}),
+    menu:raw.map(function(r){var o={id:uid(),cat:r[0],name:r[1],price:r[2],tax:true,mods:r[3]?m(r[3]):[]};if(r[5]){o.fg=r[4];o.bg=r[5];}return o;}),
+    catColors:{Food:"#a52a2a",Beverage:"#20b2aa",Retail:"#d8bfd8"},
     menuVer:MENU_VER,
     orders:[],seq:1,cart:[]
   };
@@ -182,7 +194,7 @@ function load(){
   try{
     var t=localStorage.getItem(KEY);
     if(t){var o=JSON.parse(t);if(o&&o.menu&&o.settings){S=o;S.orders=S.orders||[];S.cart=S.cart||[];S.seq=S.seq||1;
-      if(!(S.menuVer>=MENU_VER)){S.menu=d.menu;S.menuVer=MENU_VER;menuUpdated=true;}
+      if(!(S.menuVer>=MENU_VER)){S.menu=d.menu;S.catColors=d.catColors;S.menuVer=MENU_VER;menuUpdated=true;}
       return;}}
   }catch(e){storageOk=false;}
   S=d;
@@ -214,11 +226,15 @@ function cats(){var c=[];S.menu.forEach(function(i){if(c.indexOf(i.cat)<0)c.push
 function renderRegister(){
   var cs=cats();
   if(cs.indexOf(curCat)<0)curCat="All";
-  $("cats").innerHTML=["All"].concat(cs).map(function(c){return '<button data-cat="'+esc(c)+'" class="'+(c===curCat?"on":"")+'">'+esc(c)+'</button>';}).join("");
+  var cc=S.catColors||{};
+  $("cats").innerHTML=["All"].concat(cs).map(function(c){var k=cc[c]&&/^#[0-9a-f]{3,8}$/i.test(cc[c])?' style="background:'+cc[c]+';color:#fff"':'';return '<button data-cat="'+esc(c)+'" class="'+(c===curCat?"on":"")+'"'+k+'>'+esc(c)+'</button>';}).join("");
   var items=S.menu.filter(function(i){return curCat==="All"||i.cat===curCat;});
-  $("grid").innerHTML=items.length?items.map(function(i){
-    return '<button class="item" data-item="'+esc(i.id)+'"><b>'+esc(i.name)+'</b><span>'+money(i.price)+(i.mods&&i.mods.length?' <small>+ options</small>':'')+'</span></button>';
-  }).join(""):'<div class="empty">No items yet. Add some on the Menu tab.</div>';
+  var hex=/^#[0-9a-f]{3,8}$/i;
+  $("grid").innerHTML=(curCat==="All"?'<button class="item open" data-act="openitem"><b>Open item</b><span>Type a price</span></button>':'')+
+  (items.length?items.map(function(i){
+    var st=i.bg&&hex.test(i.bg)?' colored" style="background:'+i.bg+';color:'+(hex.test(i.fg||"")?i.fg:"#fff"):'';
+    return '<button class="item'+st+'" data-item="'+esc(i.id)+'"><b>'+esc(i.name)+'</b><span>'+money(i.price)+(i.mods&&i.mods.length?' <small>+ options</small>':'')+'</span></button>';
+  }).join(""):'<div class="empty">No items yet. Add some on the Menu tab.</div>');
   renderCart();
 }
 function renderCart(){
@@ -252,6 +268,20 @@ function drawMods(){
   $("dlg").innerHTML='<h2>'+esc(i.name)+'</h2><div class="note">Tap any options, then Add.</div><div class="mods">'+
     i.mods.map(function(x,ix){return '<button data-mod="'+ix+'" class="'+(pick.on[ix]?"on":"")+'">'+esc(x.name)+(x.price?' +'+money(x.price):'')+'</button>';}).join("")+
     '</div><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="addpick">Add</button></div>';
+}
+function openItem(){
+  $("dlg").innerHTML='<h2>Open item</h2><div class="note">For anything not on the menu.</div>'+
+    '<label class="f">Price<input id="oPrice" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>'+
+    '<label class="f">Name (optional)<input id="oName" placeholder="Open item" autocomplete="off"></label>'+
+    '<label class="c"><input type="checkbox" id="oTax" checked> Charge tax</label>'+
+    '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="addopen">Add</button></div>';
+  openDlg();setTimeout(function(){try{$("oPrice").focus();}catch(e){}},50);
+}
+function addOpen(){
+  var pr=Math.max(0,parseMoney($("oPrice").value));
+  if(!pr){toast("Type a price.");return;}
+  var it={id:"open-"+uid(),name:$("oName").value.trim()||"Open item",price:pr,tax:$("oTax").checked};
+  closeDlg();addLine(it,[]);
 }
 function openDlg(){$("ov").classList.add("on");}
 function closeDlg(){$("ov").classList.remove("on");pick=null;confirmFn=null;}
@@ -431,6 +461,8 @@ document.addEventListener("click",function(e){
     case "addpick":if(pick){var p=pick;var ms=p.item.mods.filter(function(x,ix){return p.on[ix];}).map(function(x){return {name:x.name,price:x.price};});closeDlg();addLine(p.item,ms);}break;
     case "clear":if(S.cart.length)ask("Clear this order?","Everything in the current order will be removed.","Clear",function(){S.cart=[];save();renderCart();});break;
     case "done":finish();break;
+    case "openitem":openItem();break;
+    case "addopen":addOpen();break;
     case "csv":exportCsv(false);break;
     case "csvall":exportCsv(true);break;
     case "copycsv":copyText($("csvText").value);break;
