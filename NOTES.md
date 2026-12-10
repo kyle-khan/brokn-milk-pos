@@ -22,7 +22,7 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Restoring a backup marks it current, so it is not overwritten on the next load.
 - MENU_VER 2 (Dec 9): sample ice-cream menu (placeholder).
 - MENU_VER 3 (Dec 9): the shop's real menu, typed from Kyle's screenshots of their old register's back office (38 items: Food 10, Beverage 8, Retail 20, all HST, matching the old register). Built from screenshots only; this app never connects to CPOS.
-- Known variation: Double Kiddie is $8 cup or sugar cone, $10 homemade waffle (shown as a "Homemade waffle +$2.00" add-on). Still unknown: whether Kiddie/Single/Double/Pint have variations too, and what's in the old "Ice Cream Mods" modifier group. Ask Kyle.
+- MENU_VER 4 (Dec 9): add-ons from menu/cpos-menu.md (thread #2). Homemade waffle +$2.00 on Kiddie, Double Kiddie, Single, Double (cup/cone = base). Chocolate shot +0.50, Caramel shot +0.50, Sprinkles 0 on Double Kiddie, Single, Double. Whipped cream +0.75 on Hot Chocolate. Kiddie has no Ice Cream Mods in the old register (likely an oversight); matched as-is, Kyle can say to add them.
 
 ## Decisions (Kyle, Dec 9)
 - Host at broknmilk.kylekhan.com. kylekhan.com DNS is at Porkbun. Plan: Cloudflare Pages deploying main (works with a private repo; subdomain via CNAME at Porkbun). Not set up yet. Switch the shop over before they rely on the Claude link, since a new address starts saved data fresh.
