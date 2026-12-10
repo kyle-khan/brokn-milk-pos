@@ -20,7 +20,9 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 ## Menu pushes (thread #1, Dec 9)
 - index.html has MENU_VER (saved as menuVer in bm_register_v1). Raise it whenever the built-in menu changes: every device with an older menuVer swaps to the new built-in menu on next load and keeps its orders. Menu edits made on a device are replaced by the next push, so tell the shop to send changes to Kyle rather than keep their own edits, or don't bump MENU_VER.
 - Restoring a backup marks it current, so it is not overwritten on the next load.
-- MENU_VER 2 (Dec 9): SAMPLE ice-cream menu (scoops with cone add-ons, treats, drinks, take-home). Prices made up. Waiting on Kyle for the real menu and prices.
+- MENU_VER 2 (Dec 9): sample ice-cream menu (placeholder).
+- MENU_VER 3 (Dec 9): the shop's real menu, typed from Kyle's screenshots of their old register's back office (38 items: Food 10, Beverage 8, Retail 20, all HST, matching the old register). Built from screenshots only; this app never connects to CPOS.
+- Known variation: Double Kiddie is $8 cup or sugar cone, $10 homemade waffle (shown as a "Homemade waffle +$2.00" add-on). Still unknown: whether Kiddie/Single/Double/Pint have variations too, and what's in the old "Ice Cream Mods" modifier group. Ask Kyle.
 
 ## Decisions (Kyle, Dec 9)
 - Host at broknmilk.kylekhan.com. kylekhan.com DNS is at Porkbun. Plan: Cloudflare Pages deploying main (works with a private repo; subdomain via CNAME at Porkbun). Not set up yet. Switch the shop over before they rely on the Claude link, since a new address starts saved data fresh.
