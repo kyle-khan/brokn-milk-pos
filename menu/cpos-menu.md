@@ -80,7 +80,10 @@ Sugar Cone and Homemade Waffle. Categories: Food, Beverage, Retail.
 
 ## Screen layout (from CPOS Menu Manager)
 
-Category order: Food, Beverage, Retail. CPOS also has an **Open Item** button
+Category order: Food, Beverage, Retail. Category tab colours (text on background):
+Food #ffffff on #a52a2a, Beverage #ffffff on #20b2aa, Retail #ffffff on #d8bfd8.
+Each category also has HST ticked as its category tax. The item order inside each
+category (Category Info screen) matches the table below. CPOS also has an **Open Item** button
 first (staff type a custom price), in its own "Open Item" category.
 
 Button order and colours, in Menu Manager order (text colour on background colour).
