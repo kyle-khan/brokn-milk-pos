@@ -149,18 +149,21 @@ var KEY="bm_register_v1";
 /* MENU_VER: raise this number whenever the built-in menu below changes. A device whose saved
    menu is older swaps to the new built-in menu on its next load (saved orders are kept, but
    menu edits made on that device are replaced). */
-var MENU_VER=3;
+var MENU_VER=4;
 function m(a){return JSON.parse(JSON.stringify(a));}
 var uidN=0;
 function uid(){return Date.now().toString(36)+(uidN++).toString(36)+Math.random().toString(36).slice(2,6);}
 function defaults(){
-  /* Broken Milk's menu as set up in their old register (Dec 2026). All items HST. */
+  /* Broken Milk's menu as set up in their old register (Dec 2026, see menu/cpos-menu.md). All items HST.
+     Cup and sugar cone are the base price; a homemade waffle adds $2.00. */
   var WAFFLE=[{name:"Homemade waffle",price:200}];
+  var SCOOP=WAFFLE.concat([{name:"Chocolate shot",price:50},{name:"Caramel shot",price:50},{name:"Sprinkles",price:0}]);
+  var HOTCHOC=[{name:"Whipped cream",price:75}];
   var raw=[
-    ["Food","Kiddie",550],["Food","Double Kiddie",800,WAFFLE],["Food","Single",650],["Food","Double",1000],["Food","Pint",1795],
+    ["Food","Kiddie",550,WAFFLE],["Food","Double Kiddie",800,SCOOP],["Food","Single",650,SCOOP],["Food","Double",1000,SCOOP],["Food","Pint",1795],
     ["Food","Banana cake",425],["Food","Cookie",375],["Food","Croissant",400],["Food","Meatball",545],["Food","Sandwich",1395],
     ["Beverage","Barbet Sparkling Water",375],["Beverage","San Pellegrino Sparkling Water",250],["Beverage","Flow Flat Water",250],["Beverage","Mexican Cola",425],
-    ["Beverage","Regular coffee",285],["Beverage","Tea",395],["Beverage","Kombucha",475],["Beverage","Hot Chocolate",550],
+    ["Beverage","Regular coffee",285],["Beverage","Tea",395],["Beverage","Kombucha",475],["Beverage","Hot Chocolate",550,HOTCHOC],
     ["Retail","Altoids Mints",500],["Retail","Anchovies",950],["Retail","Pally's Chips",250],["Retail","Mystery Bag",350],["Retail","Hamburger",150],
     ["Retail","Ramen",265],["Retail","Rapini",1125],["Retail","Grilled Peppers",1250],["Retail","Soul Chocolate",525],["Retail","Mad Science Chews",350],
     ["Retail","Rap Snacks",200],["Retail","Tomatoes",750],["Retail","Toxic Waste",325],["Retail","Gum Tape",350],["Retail","Yo-Yo Candy",300],
