@@ -153,7 +153,7 @@ var KEY="bm_register_v1";
 /* MENU_VER: raise this number whenever the built-in menu below changes. A device whose saved
    menu is older swaps to the new built-in menu on its next load (saved orders are kept, but
    menu edits made on that device are replaced). */
-var MENU_VER=5;
+var MENU_VER=6;
 function m(a){return JSON.parse(JSON.stringify(a));}
 var uidN=0;
 function uid(){return Date.now().toString(36)+(uidN++).toString(36)+Math.random().toString(36).slice(2,6);}
@@ -163,7 +163,7 @@ function defaults(){
   var WAFFLE=[{name:"Homemade waffle",price:200}];
   var SCOOP=WAFFLE.concat([{name:"Chocolate shot",price:50},{name:"Caramel shot",price:50},{name:"Sprinkles",price:0}]);
   var HOTCHOC=[{name:"Whipped cream",price:75}];
-  /* Button order and colours copied from the old register's layout: [category, name, price, add-ons, text, background]. */
+  /* Button order (as seen on the shop's register, Dec 10) and colours from the old register's layout: [category, name, price, add-ons, text, background]. */
   var raw=[
     ["Food","Kiddie",550,WAFFLE,"#ffffff","#008080"],["Food","Double Kiddie",800,SCOOP,"#ffffff","#cd843f"],["Food","Single",650,SCOOP,"#ffffff","#546b2f"],
     ["Food","Double",1000,SCOOP,"#ffffff","#ff9f00"],["Food","Pint",1795,null,"#ffffff","#ff7e50"],["Food","Cookie",375,null,"#000000","#ffffff"],
@@ -172,13 +172,13 @@ function defaults(){
     ["Beverage","Barbet Sparkling Water",375,null,"#ffffff","#ed2fc0"],["Beverage","San Pellegrino Sparkling Water",250,null,"#ffffff","#8a2be2"],
     ["Beverage","Flow Flat Water",250,null,"#ffffff","#b0c3de"],["Beverage","Mexican Cola",425,null,"#ffffff","#800000"],["Beverage","Regular coffee",285,null,"#ffffff","#7a4d23"],
     ["Beverage","Tea",395,null,"#ffffff","#d3db21"],["Beverage","Kombucha",475,null,"#000000","#ad6ce1"],["Beverage","Hot Chocolate",550,HOTCHOC,"#000000","#da882c"],
-    ["Retail","Altoids Mints",500,null,"#ffffff","#1dba78"],["Retail","Anchovies",950,null,"#ffffff","#00bfff"],["Retail","Soccer suckers",175,null,"#ffffff","#107c0d"],
-    ["Retail","Hamburger",150,null,"#ffffff","#ff9f7a"],["Retail","Ramen",265,null,"#ffffff","#8fbc8f"],["Retail","Rapini",1125,null,"#ffffff","#00ffff"],
-    ["Retail","Grilled Peppers",1250,null,"#ffffff","#546b2f"],["Retail","Rap Snacks",200,null,"#ffffff","#2f4f4f"],["Retail","Tomatoes",750,null,"#ffffff","#f41d5d"],
-    ["Retail","Toxic Waste",325,null,"#ffffff","#fa8072"],["Retail","Gum Tape",350,null,"#ffffff","#e592e1"],["Retail","Mystery Bag",350,null,"#ffffff","#7839db"],
-    ["Retail","Peanuts",225,null,"#ffffff","#e5ba9c"],["Retail","Chupa Chups Sucker",25,null,"#ffffff","#7ee07c"],["Retail","Olive Oil",7000,null,"#ffffff","#c71585"],
-    ["Retail","Mastic Gum",500,null,"#ffffff","#93242a"],["Retail","Mad Science Chews",350,null,"#ffffff","#f433be"],["Retail","Yo-Yo Candy",300,null,"#ffffff","#18bcf2"],
-    ["Retail","Pally's Chips",250,null,"#ffffff","#d82121"],["Retail","Soul Chocolate",525,null,"#ffffff","#ea7409"]
+    ["Retail","Altoids Mints",500,null,"#ffffff","#1dba78"],["Retail","Anchovies",950,null,"#ffffff","#00bfff"],["Retail","Mystery Bag",350,null,"#ffffff","#7839db"],
+    ["Retail","Soul Chocolate",525,null,"#ffffff","#ea7409"],["Retail","Pally's Chips",250,null,"#ffffff","#d82121"],["Retail","Yo-Yo Candy",300,null,"#ffffff","#18bcf2"],
+    ["Retail","Mad Science Chews",350,null,"#ffffff","#f433be"],["Retail","Mastic Gum",500,null,"#ffffff","#93242a"],["Retail","Olive Oil",7000,null,"#ffffff","#c71585"],
+    ["Retail","Chupa Chups Sucker",25,null,"#ffffff","#7ee07c"],["Retail","Peanuts",225,null,"#ffffff","#e5ba9c"],["Retail","Soccer suckers",175,null,"#ffffff","#107c0d"],
+    ["Retail","Gum Tape",350,null,"#ffffff","#e592e1"],["Retail","Toxic Waste",325,null,"#ffffff","#fa8072"],["Retail","Tomatoes",750,null,"#ffffff","#f41d5d"],
+    ["Retail","Rap Snacks",200,null,"#ffffff","#2f4f4f"],["Retail","Grilled Peppers",1250,null,"#ffffff","#546b2f"],["Retail","Rapini",1125,null,"#ffffff","#00ffff"],
+    ["Retail","Ramen",265,null,"#ffffff","#8fbc8f"],["Retail","Hamburger",150,null,"#ffffff","#ff9f7a"]
   ];
   return {
     settings:{shop:"Broken Milk",taxName:"HST",taxRate:13},
@@ -225,12 +225,12 @@ var curCat=null;
 function cats(){var c=[];S.menu.forEach(function(i){if(c.indexOf(i.cat)<0)c.push(i.cat);});return c;}
 function renderRegister(){
   var cs=cats();
-  if(cs.indexOf(curCat)<0)curCat="All";
+  if(curCat!=="All"&&cs.indexOf(curCat)<0)curCat=cs[0]||"All";
   var cc=S.catColors||{};
-  $("cats").innerHTML=["All"].concat(cs).map(function(c){var k=cc[c]&&/^#[0-9a-f]{3,8}$/i.test(cc[c])?' style="background:'+cc[c]+';color:#fff"':'';return '<button data-cat="'+esc(c)+'" class="'+(c===curCat?"on":"")+'"'+k+'>'+esc(c)+'</button>';}).join("");
+  $("cats").innerHTML=cs.concat(["All"]).map(function(c){var k=cc[c]&&/^#[0-9a-f]{3,8}$/i.test(cc[c])?' style="background:'+cc[c]+';color:#fff"':'';return '<button data-cat="'+esc(c)+'" class="'+(c===curCat?"on":"")+'"'+k+'>'+esc(c)+'</button>';}).join("");
   var items=S.menu.filter(function(i){return curCat==="All"||i.cat===curCat;});
   var hex=/^#[0-9a-f]{3,8}$/i;
-  $("grid").innerHTML=(curCat==="All"?'<button class="item open" data-act="openitem"><b>Open item</b><span>Type a price</span></button>':'')+
+  $("grid").innerHTML='<button class="item open" data-act="openitem"><b>Open item</b><span>Type a price</span></button>'+
   (items.length?items.map(function(i){
     var st=i.bg&&hex.test(i.bg)?' colored" style="background:'+i.bg+';color:'+(hex.test(i.fg||"")?i.fg:"#fff"):'';
     return '<button class="item'+st+'" data-item="'+esc(i.id)+'"><b>'+esc(i.name)+'</b><span>'+money(i.price)+(i.mods&&i.mods.length?' <small>+ options</small>':'')+'</span></button>';
