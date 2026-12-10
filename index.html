@@ -153,7 +153,7 @@ var KEY="bm_register_v1";
 /* MENU_VER: raise this number whenever the built-in menu below changes. A device whose saved
    menu is older swaps to the new built-in menu on its next load (saved orders are kept, but
    menu edits made on that device are replaced). */
-var MENU_VER=6;
+var MENU_VER=7;
 function m(a){return JSON.parse(JSON.stringify(a));}
 var uidN=0;
 function uid(){return Date.now().toString(36)+(uidN++).toString(36)+Math.random().toString(36).slice(2,6);}
@@ -165,7 +165,7 @@ function defaults(){
   var HOTCHOC=[{name:"Whipped cream",price:75}];
   /* Button order (as seen on the shop's register, Dec 10) and colours from the old register's layout: [category, name, price, add-ons, text, background]. */
   var raw=[
-    ["Food","Kiddie",550,WAFFLE,"#ffffff","#008080"],["Food","Double Kiddie",800,SCOOP,"#ffffff","#cd843f"],["Food","Single",650,SCOOP,"#ffffff","#546b2f"],
+    ["Food","Kiddie",550,SCOOP,"#ffffff","#008080"],["Food","Double Kiddie",800,SCOOP,"#ffffff","#cd843f"],["Food","Single",650,SCOOP,"#ffffff","#546b2f"],
     ["Food","Double",1000,SCOOP,"#ffffff","#ff9f00"],["Food","Pint",1795,null,"#ffffff","#ff7e50"],["Food","Cookie",375,null,"#000000","#ffffff"],
     ["Food","Banana cake",425,null,"#ffffff","#ff1392"],["Food","Croissant",400,null,"#000000","#c8c831"],["Food","Meatball",545,null,"#000000","#f7513e"],
     ["Food","Sandwich",1395,null,"#000000","#ff6719"],

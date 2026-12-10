@@ -38,3 +38,5 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Order numbers keep counting across days (no daily reset). Fine unless the shop wants #1 each morning.
 - An add-on named with a trailing number (e.g. "Syrup 2") is read as name "Syrup" price $2.00 on the Menu tab. Use "+0.75" style prices.
 - Tax: per-item 13% on/off only; Ontario's $4 prepared-food rule (5% when the whole sale is $4.00 or less) is not built. Ask Kyle.
+
+- MENU_VER 7 (Dec 10): Kyle said to give Kiddie the same mods as the other scoops (Chocolate shot, Caramel shot, Sprinkles), plus the waffle +$2.
