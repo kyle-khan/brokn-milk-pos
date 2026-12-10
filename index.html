@@ -33,8 +33,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .cats{display:flex;gap:8px;padding:12px 14px 4px;overflow-x:auto;flex:none}
 .cats button{padding:11px 18px;border-radius:999px;background:var(--chip);font-weight:600;white-space:nowrap;min-height:46px}
 .cats button.on{background:var(--brand);color:#fff}
-.grid{flex:1;overflow-y:auto;padding:10px 14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;align-content:start}
-.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:92px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.grid{flex:1;overflow-y:auto;padding:10px 14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:92px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .item:active{transform:scale(.97);background:#faf7f2}
 .item b{font-size:16px;line-height:1.2}
 .item span{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -149,20 +149,22 @@ var KEY="bm_register_v1";
 /* MENU_VER: raise this number whenever the built-in menu below changes. A device whose saved
    menu is older swaps to the new built-in menu on its next load (saved orders are kept, but
    menu edits made on that device are replaced). */
-var MENU_VER=2;
-var CONE=[{name:"Waffle cone",price:150},{name:"Dipped cone",price:100},{name:"Sprinkles",price:50},{name:"Extra topping",price:75}];
-var SHAKE=[{name:"Whipped cream",price:50},{name:"Extra scoop",price:200}];
-var COFFEE=[{name:"Oat milk",price:75},{name:"Extra shot",price:100}];
+var MENU_VER=3;
 function m(a){return JSON.parse(JSON.stringify(a));}
 var uidN=0;
 function uid(){return Date.now().toString(36)+(uidN++).toString(36)+Math.random().toString(36).slice(2,6);}
 function defaults(){
-  /* SAMPLE ice-cream menu: names and prices are placeholders until the shop's real menu arrives. */
+  /* Broken Milk's menu as set up in their old register (Dec 2026). All items HST. */
+  var WAFFLE=[{name:"Homemade waffle",price:200}];
   var raw=[
-    ["Ice cream","Kids scoop",400,CONE],["Ice cream","Single scoop",550,CONE],["Ice cream","Double scoop",750,CONE],["Ice cream","Triple scoop",950,CONE],
-    ["Treats","Milkshake",800,SHAKE],["Treats","Sundae",850,SHAKE],["Treats","Float",700,null],["Treats","Affogato",650,null],["Treats","Ice cream sandwich",600,null],
-    ["Drinks","Coffee",300,COFFEE],["Drinks","Latte",500,COFFEE],["Drinks","Hot chocolate",450,null],["Drinks","Bottled water",250,null],
-    ["Take home","Pint",1200,null],["Take home","Quart",2000,null],["Take home","Waffle cones, 6-pack",600,null]
+    ["Food","Kiddie",550],["Food","Double Kiddie",800,WAFFLE],["Food","Single",650],["Food","Double",1000],["Food","Pint",1795],
+    ["Food","Banana cake",425],["Food","Cookie",375],["Food","Croissant",400],["Food","Meatball",545],["Food","Sandwich",1395],
+    ["Beverage","Barbet Sparkling Water",375],["Beverage","San Pellegrino Sparkling Water",250],["Beverage","Flow Flat Water",250],["Beverage","Mexican Cola",425],
+    ["Beverage","Regular coffee",285],["Beverage","Tea",395],["Beverage","Kombucha",475],["Beverage","Hot Chocolate",550],
+    ["Retail","Altoids Mints",500],["Retail","Anchovies",950],["Retail","Pally's Chips",250],["Retail","Mystery Bag",350],["Retail","Hamburger",150],
+    ["Retail","Ramen",265],["Retail","Rapini",1125],["Retail","Grilled Peppers",1250],["Retail","Soul Chocolate",525],["Retail","Mad Science Chews",350],
+    ["Retail","Rap Snacks",200],["Retail","Tomatoes",750],["Retail","Toxic Waste",325],["Retail","Gum Tape",350],["Retail","Yo-Yo Candy",300],
+    ["Retail","Soccer suckers",175],["Retail","Peanuts",225],["Retail","Chupa Chups Sucker",25],["Retail","Olive Oil",7000],["Retail","Mastic Gum",500]
   ];
   return {
     settings:{shop:"Broken Milk",taxName:"HST",taxRate:13},
