@@ -235,7 +235,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip. */
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst. */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
 function migrate(){
@@ -246,7 +246,25 @@ function migrate(){
   /* Kyle, Dec 11: stop charging tax. Devices saved before this switch existed start with tax off. */
   if(typeof S.settings.taxOn!=="boolean")S.settings.taxOn=false;
   if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
+  /* Card machine fees, feesV 4 (Dec 11, from the shop machine's receipts): credit 2.49% + 10c, debit (Interac) no fee. */
+  if(!(S.settings.feesV>=4)){S.settings.fees={credit:{pct:2.49,fixed:10},debit:{pct:0,fixed:0}};S.settings.feesV=4;}
+  if(typeof S.settings.termTax!=="number")S.settings.termTax=13;
 }
+/* What the card machine adds on top of the menu total, for the saved sale only (the register screen shows the plain total).
+   Matches the shop's GoDaddy/Freepay machine: fee = pct of the bill rounded to the cent + fixed cents (credit and debit;
+   none for cash or gift card), then HST on bill + fee, rounded down to the cent. Checked against the machine's
+   receipts (Dec 11): $2.85 -> Credit $3.41, Cash $3.22; $17.00 credit -> fee $0.52, HST $2.27; $8.50 Interac debit -> no fee, HST $1.10.
+   Display maths only: nothing here talks to the card machine. Saved per sale as cardFee and termHst (cents). */
+function termCalc(bill,pay){
+  var f=(pay==="credit"||pay==="debit")?((S.settings.fees||{})[pay]||{}):{},pct=Number(f.pct)||0,fx=Math.round(Number(f.fixed)||0);
+  var fee=bill>0?Math.round(bill*pct/100)+fx:0,rate=Number(S.settings.termTax)||0,hst=bill>0?Math.floor((bill+fee)*rate/100+1e-6):0;
+  return {fee:fee,hst:hst};
+}
+function brk(o){
+  var c=(typeof o.cardFee==="number"&&typeof o.termHst==="number")?{fee:o.cardFee,hst:o.termHst}:termCalc(o.total,o.pay);
+  var tip=o.tip||0;return {bill:o.total,fee:c.fee,sub:o.total+c.fee,hst:c.hst,tip:tip,paid:o.total+c.fee+c.hst+tip};
+}
+function setTerm(o){var c=termCalc(o.total,o.pay);o.cardFee=c.fee;o.termHst=c.hst;}
 function taxOn(){return S.settings.taxOn===true;}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
 function isAdmin(){var m=me();return !!(m&&m.admin);}
@@ -357,6 +375,7 @@ function finish(pay){
   var c=calc(S.cart),who=me(),o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){return {name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};}),sub:c.sub,tax:c.tax,total:c.total,v:false,
     pay:pay,staff:who?who.name:"",staffId:who?who.id:null};
   if(pastTs)o.manual=true;
+  setTerm(o);
   S.orders.push(o);
   toast("Sale #"+S.seq+" saved · "+PAY[pay]+" · "+money(c.total)+(pastTs?" · "+longDate(pastTs):""));
   if(pastTs){pastTs=null;}
@@ -371,8 +390,8 @@ function renderToday(){
   if(!viewDay)viewDay=today;
   var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;}).sort(function(a,b){return a.ts-b.ts;});
   var good=os.filter(function(o){return !o.v;});
-  var t={sub:0,tax:0,total:0,tip:0},by={},sold={};
-  good.forEach(function(o){t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.tip+=o.tip||0;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
+  var t={sub:0,tax:0,total:0,tip:0,fee:0,hst:0,paid:0},by={},sold={};
+  good.forEach(function(o){var b=brk(o);t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.tip+=o.tip||0;t.fee+=b.fee;t.hst+=b.hst;t.paid+=b.paid;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
   var names=Object.keys(sold).sort(function(a,b){return sold[b]-sold[a];});
   var dl2=new Date(viewDay+"T12:00").toLocaleDateString([], {weekday:"long",month:"long",day:"numeric"});
   function tile(l,v){return '<div class="tile"><small>'+l+'</small><b>'+v+'</b></div>';}
@@ -382,7 +401,7 @@ function renderToday(){
     '<div class="tiles">'+tile("Sales",good.length)+tile("Total",money(t.total))+
       (t.tax||taxOn()?tile(esc(S.settings.taxName),money(t.tax)):'')+
       Object.keys(PAY).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+
-      (by.none?tile("Payment not set",money(by.none)):'')+tile("Tips",money(t.tip))+'</div>'+
+      (by.none?tile("Payment not set",money(by.none)):'')+tile("Tips",money(t.tip))+tile("Card fees",money(t.fee))+tile("HST (card machine)",money(t.hst))+tile("Customers paid",money(t.paid))+'</div>'+
     '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
     '<h3>Sales</h3>'+(os.length?'<div class="list">'+os.slice().reverse().map(function(o){
@@ -398,8 +417,8 @@ function openDetail(k){
   $("dlg").innerHTML='<h2>Sale #'+o.no+'</h2><div class="note">'+esc(longDate(o.ts))+(o.staff?" · "+esc(o.staff):"")+(o.manual?" · entered later":"")+'</div>'+
     '<div class="list" style="margin:12px 0">'+o.lines.map(function(l){return '<div><div class="grow">'+l.qty+'× '+esc(l.name)+(l.mods.length?'<small>'+esc(l.mods.join(", "))+'</small>':'')+'</div><span class="num">'+money(l.unit*l.qty)+'</span></div>';}).join("")+
     (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
-    '<div><div class="grow"><b>Total</b></div><span class="num">'+money(o.total)+'</span></div>'+
-    (o.tip?'<div><div class="grow">Tip</div><span class="num">'+money(o.tip)+'</span></div>':'')+'</div>'+
+    (function(){var b=brk(o);function ln(l,v,bold){return '<div><div class="grow">'+(bold?'<b>'+l+'</b>':l)+'</div><span class="num">'+money(v)+'</span></div>';}
+      return ln("Bill amount",b.bill)+(b.fee?ln("Card fee ("+esc(PAY[o.pay]||"")+")",b.fee)+ln("Subtotal",b.sub):'')+ln("HST (card machine)",b.hst)+ln("Tip",b.tip)+ln("Total paid",b.paid,true);})()+'</div>'+
     (isAdmin()?'<label class="f">Tip (from the card machine or hub.cpos.com)<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(o.tip?(o.tip/100).toFixed(2):'')+'"></label><div class="row"><button class="btn" data-act="savetip">Save tip</button></div>':'')+
     (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
     '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
@@ -424,9 +443,9 @@ function startPast(){
 }
 function csvCell(v){v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function buildCsv(os){
-  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip"]];
+  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip","Card fee","HST (card machine)","Total paid"]];
   os.forEach(function(o){
-    rows.push([o.no,dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2)]);
+    rows.push([o.no,dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2),(brk(o).fee/100).toFixed(2),(brk(o).hst/100).toFixed(2),(brk(o).paid/100).toFixed(2)]);
   });
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n");
 }
@@ -507,6 +526,12 @@ function renderSettings(){
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
     '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
     '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label>'+
+    '<h3>Card machine fees</h3><p class="note">Used only to show what the card machine charged on each saved sale (fee, HST, total paid). The register screen still shows the plain menu total.</p>'+
+    '<label class="f">HST the card machine adds (%)<input id="sTermTax" inputmode="decimal" value="'+esc(S.settings.termTax)+'"></label>'+
+    '<label class="f">Credit fee (%)<input id="sCrPct" inputmode="decimal" value="'+esc(S.settings.fees.credit.pct)+'"></label>'+
+    '<label class="f">Credit flat fee (cents)<input id="sCrFix" inputmode="numeric" value="'+esc(S.settings.fees.credit.fixed)+'"></label>'+
+    '<label class="f">Debit fee (%)<input id="sDbPct" inputmode="decimal" value="'+esc(S.settings.fees.debit.pct)+'"></label>'+
+    '<label class="f">Debit flat fee (cents)<input id="sDbFix" inputmode="numeric" value="'+esc(S.settings.fees.debit.fixed)+'"></label>'+
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
     '<h3>Data</h3><p class="note">The menu and the day\'s orders are kept in this browser on this tablet only. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
     '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
@@ -629,7 +654,7 @@ document.addEventListener("click",function(e){
   if(d.pay){finish(d.pay);return;}
   if(d.detail){openDetail(d.detail);return;}
   if((d.repay||d.act==="togglevoid"||d.act==="savetip"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
-  if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
+  if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;setTerm(o);save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
   if(d.day){viewDay=shiftDay(viewDay,+d.day);renderToday();return;}
   if(d.signin){lockSel=d.signin;lockPin="";renderLock();return;}
   if(d.pin){pinKey(d.pin);return;}
@@ -669,6 +694,9 @@ document.addEventListener("click",function(e){
       S.settings.shop=$("sShop").value.trim()||"Register";
       S.settings.taxName=$("sTaxName").value.trim()||"Tax";
       S.settings.taxOn=$("sTaxOn").checked;
+      function num(id,max,dflt){var v=parseFloat($(id).value);return isFinite(v)&&v>=0&&v<=max?v:dflt;}
+      S.settings.termTax=num("sTermTax",30,13);
+      S.settings.fees={credit:{pct:num("sCrPct",20,2.49),fixed:Math.round(num("sCrFix",500,10))},debit:{pct:num("sDbPct",20,0),fixed:Math.round(num("sDbFix",500,0))}};
       var r=parseFloat($("sTaxRate").value);S.settings.taxRate=isFinite(r)&&r>=0&&r<100?r:13;
       save();$("shop").textContent=S.settings.shop;renderSettings();toast("Settings saved");break;
     case "backup":showBackup();break;
