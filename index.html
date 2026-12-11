@@ -249,8 +249,8 @@ function migrate(){
   if(S.staff.length&&!S.staff.some(function(x){return x.admin;}))S.staff.forEach(function(x){x.admin=true;});
   /* Kyle, Dec 11: stop charging tax. Devices saved before this switch existed start with tax off. */
   if(typeof S.settings.taxOn!=="boolean")S.settings.taxOn=false;
-  /* feesV 2 (Dec 11): matched to the shop's card machine photos: debit costs the same as cash there. */
-  if(!(S.settings.feesV>=2)){S.settings.fees={credit:{pct:2.49,fixed:10},debit:{pct:0,fixed:0}};S.settings.feesV=2;}
+  /* feesV 3 (Kyle, Dec 11): credit 2.49% + 10c, debit 0.06% + 10c, both before HST. */
+  if(!(S.settings.feesV>=3)){S.settings.fees={credit:{pct:2.49,fixed:10},debit:{pct:0.06,fixed:10}};S.settings.feesV=3;}
   if(typeof S.settings.termTax!=="number")S.settings.termTax=13;
   if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
 }
@@ -261,8 +261,8 @@ function taxOn(){return S.settings.taxOn===true;}
 function fee(kind){var f=(S.settings.fees||{})[kind]||{pct:0,fixed:0};return {pct:Number(f.pct)||0,fixed:Math.round(Number(f.fixed)||0)};}
 /* What the card machine shows the customer for a punched-in amount p (cents): it adds HST (termTax) on top,
    and for credit its surcharge (pct + fixed), which is taxed too. Checked against the shop's machine:
-   $2.85 punched in -> Credit $3.41, Debit $3.22, Cash $3.22 (save $0.19). */
-function custPrice(p,kind){if(p<=0)return 0;var f=fee(kind),t=1+(Number(S.settings.termTax)||0)/100;return Math.round((p*(1+f.pct/100)+f.fixed)*t);}
+   Kyle, Dec 11: $2.85 -> Credit $3.41, Debit $3.33, Cash $3.22. The fee is rounded to the cent, then HST is added. */
+function custPrice(p,kind){if(p<=0)return 0;var f=fee(kind),t=1+(Number(S.settings.termTax)||0)/100;return Math.round((p+Math.round(p*f.pct/100)+f.fixed)*t);}
 function feeOn(p,kind){return custPrice(p,kind)-custPrice(p,"cash");}
 function withFee(p,kind){return custPrice(p,kind);}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
@@ -695,7 +695,7 @@ document.addEventListener("click",function(e){
       S.settings.taxOn=$("sTaxOn").checked;
       function num(id,max,dflt){var v=parseFloat($(id).value);return isFinite(v)&&v>=0&&v<=max?v:dflt;}
       S.settings.termTax=num("sTermTax",30,13);
-      S.settings.fees={credit:{pct:num("sCrPct",20,2.49),fixed:Math.round(num("sCrFix",500,10))},debit:{pct:num("sDbPct",20,0),fixed:Math.round(num("sDbFix",500,0))}};
+      S.settings.fees={credit:{pct:num("sCrPct",20,2.49),fixed:Math.round(num("sCrFix",500,10))},debit:{pct:num("sDbPct",20,0.06),fixed:Math.round(num("sDbFix",500,10))}};
       var r=parseFloat($("sTaxRate").value);S.settings.taxRate=isFinite(r)&&r>=0&&r<100?r:13;
       save();$("shop").textContent=S.settings.shop;renderSettings();toast("Settings saved");break;
     case "backup":showBackup();break;
