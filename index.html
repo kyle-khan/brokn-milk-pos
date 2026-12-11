@@ -441,14 +441,14 @@ function drawScoop(){
   var head='<h2>'+esc(i.name)+'</h2><div class="note">Step '+n+' of '+steps+'</div>',body="",nav="";
   if(pick.step===1){
     body='<h3>Flavour</h3><div class="mods">'+todayFlavours().map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-sfl="'+ix+'" class="'+(pick.fl[ix]?"on":"")+'">'+esc(f.name)+'</button>';}).join("")+'</div>';
-    nav='<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="snext">Next: cone</button>';
+    nav='<button class="btn" data-act="close">Cancel</button>';
   }else if(pick.step===2){
     var cones=[{k:"cup",n:"Cup",p:0},{k:"sugar",n:"Sugar cone",p:0},{k:"waffle",n:"Waffle cone",p:w?w.price:0}];
     body='<h3>Cone</h3><div class="mods cones">'+cones.map(function(c){var wl=c.k==="waffle"?wafflesLeft():null;return '<button data-scone="'+c.k+'" class="'+(pick.cone===c.k?"on":"")+'">'+c.n+(c.p?' +'+money(c.p):'')+(wl!=null?'<small class="'+(wl<=0?'none':'')+'">'+(wl>0?wl+' left':'None left')+'</small>':'')+'</button>';}).join("")+'</div>';
-    nav='<button class="btn" data-act="close">Cancel</button>'+(hasFl?'<button class="btn" data-act="sback">Back</button>':'')+'<button class="btn primary" data-act="snext">Next: extras</button>';
+    nav='<button class="btn" data-act="close">Cancel</button>'+(hasFl?'<button class="btn" data-act="sback">Back</button>':'');
   }else{
-    body='<h3>Shots and sprinkles</h3><div class="mods">'+extras.map(function(o){return '<button data-smod="'+o.ix+'" class="'+(pick.on[o.ix]?"on":"")+'">'+esc(o.x.name)+(o.x.price?' +'+money(o.x.price):'')+'</button>';}).join("")+'</div>';
-    nav='<button class="btn" data-act="close">Cancel</button><button class="btn" data-act="sback">Back</button><button class="btn primary" data-act="sadd">Add</button>';
+    body='<h3>Shots and sprinkles</h3><div class="note">Tap any you want (or none), then Done.</div><div class="mods">'+extras.map(function(o){return '<button data-smod="'+o.ix+'" class="'+(pick.on[o.ix]?"on":"")+'">'+esc(o.x.name)+(o.x.price?' +'+money(o.x.price):'')+'</button>';}).join("")+'</div>';
+    nav='<button class="btn" data-act="close">Cancel</button><button class="btn" data-act="sback">Back</button><button class="btn primary" data-act="sadd">Done</button>';
   }
   $("dlg").innerHTML=head+body+'<div class="row">'+nav+'</div>';
 }
@@ -467,7 +467,7 @@ function scoopAdd(){
 function openPint(item){pick={item:item,pint:true,fl:null};drawPint();openDlg();}
 function drawPint(){
   $("dlg").innerHTML='<h2>'+esc(pick.item.name)+'</h2><h3>Pint flavour</h3><div class="mods">'+pintFlavours().map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-pfl="'+ix+'" class="'+(pick.fl===ix?"on":"")+'">'+esc(f.name)+'</button>';}).join("")+'</div>'+
-    '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="padd">Add</button></div>';
+    '<div class="row"><button class="btn" data-act="close">Cancel</button></div>';
 }
 /* ---------- flavours of the day (Kyle, Dec 11) ----------
    S.flavours = {day:"YYYY-MM-DD", list:[{name, out}]}. The first time someone signs in on a new day the register asks
@@ -895,11 +895,12 @@ document.addEventListener("click",function(e){
   if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(isScoop(it))openScoop(it);else if(isPint(it)&&pintFlavours().some(function(f){return !f.out;}))openPint(it);else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
   if(d.inc!=null){S.cart[+d.inc].qty++;save();renderCart();return;}
   if(d.dec!=null){var l=S.cart[+d.dec];l.qty--;if(l.qty<=0)S.cart.splice(+d.dec,1);save();renderCart();return;}
-  if(d.sfl!=null&&pick){pick.fl[d.sfl]=!pick.fl[d.sfl];drawScoop();return;}
-  if(d.scone&&pick){pick.cone=d.scone;drawScoop();return;}
+  /* Flavour and cone are single choice: a tap picks it and moves on (Kyle, Dec 11). */
+  if(d.sfl!=null&&pick){pick.fl={};pick.fl[d.sfl]=true;pick.step=2;drawScoop();return;}
+  if(d.scone&&pick){pick.cone=d.scone;pick.step=3;drawScoop();return;}
   if(d.smod!=null&&pick){pick.on[d.smod]=!pick.on[d.smod];drawScoop();return;}
   if(fe&&d.ftab){feTab(d.ftab);drawFlavours();return;}
-  if(d.pfl!=null&&pick){pick.fl=+d.pfl;drawPint();return;}
+  if(d.pfl!=null&&pick){var pi0=pick.item,pf0=pintFlavours()[+d.pfl];closeDlg();addLine(pi0,[{name:pf0.name,price:0}]);return;}
   if(fe&&d.fname!=null){if(fe.edit!=null)feEditSave();fe.edit=+d.fname;fe.rm=null;fe.focus=null;drawFlavours();return;}
   if(fe&&d.frm!=null){fe.rm=+d.frm;fe.edit=null;fe.focus=null;drawFlavours();return;}
   if(fe&&d.f86!=null){var f8=fe.set[+d.f86];f8.out=!f8.out;fe.focus=null;drawFlavours();return;}
