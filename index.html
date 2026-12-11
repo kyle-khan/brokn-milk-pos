@@ -58,12 +58,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .qty span{min-width:24px;text-align:center;font-weight:700}
 .sum{border-top:1px solid var(--line);padding:10px 14px 4px}
 .sum div{display:flex;justify-content:space-between;padding:2px 0;color:var(--muted);font-variant-numeric:tabular-nums}
-.sum .total{color:var(--ink);font-size:24px;font-weight:800;padding-top:4px;align-items:baseline}
+.sum .total{color:var(--ink);font-size:34px;font-weight:800;padding-top:4px;align-items:baseline}
 .sum .total span:first-child{font-size:16px;font-weight:700}
-.sum .punch{display:block;color:var(--ink);border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}
-.sum .save{font-size:15px;color:var(--ok)!important;font-weight:600}
-.sum .punch div{display:flex;justify-content:space-between;align-items:baseline;color:var(--ink);font-size:28px;font-weight:800;padding:0}
-.sum .punch div span:first-child{font-size:16px;font-weight:700}
 .hint{font-size:13px;color:var(--muted);padding:0 14px 6px}
 .acts{display:flex;gap:8px;padding:8px 14px 14px}
 .btn{padding:14px 16px;border-radius:12px;font-weight:700;min-height:52px;background:var(--chip)}
@@ -74,10 +70,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 @media (max-width:760px){
   #v-register{flex-direction:column}
   .left{min-height:0}
-  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:62vh}
-  .hint{display:none}
-  .sum .total{font-size:22px}
-  .sum .punch div{font-size:24px}
+  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:50vh}
+  .sum .total{font-size:28px}
   header h1{max-width:100%}
   nav{margin-left:0;width:100%}
   nav button{flex:1;padding:10px 6px}
@@ -171,7 +165,7 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
       <h2><span>Current order <span id="orderNo"></span></span><button class="clr" data-act="clear">Clear</button></h2>
       <div class="lines" id="lines"></div>
       <div class="sum" id="sum"></div>
-      <div class="hint">Quote the Total. Punch the Punch In Terminal amount into the card machine; it adds its own fee. Then tap how they paid. This screen takes no payments.</div>
+      <div class="hint">Key card totals into the card machine, then tap how they paid to save the sale. This screen takes no payments.</div>
       <div class="pay" id="payBtns">
         <button class="p-debit" data-pay="debit">Debit</button>
         <button class="p-credit" data-pay="credit">Credit</button>
@@ -242,6 +236,8 @@ function load(){
   S=d;migrate();
 }
 /* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual. */
+/* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
+   version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
 function migrate(){
   S.staff=S.staff||[];
   if(S.curStaff&&!S.staff.some(function(x){return x.id===S.curStaff;}))S.curStaff=null;
@@ -249,22 +245,9 @@ function migrate(){
   if(S.staff.length&&!S.staff.some(function(x){return x.admin;}))S.staff.forEach(function(x){x.admin=true;});
   /* Kyle, Dec 11: stop charging tax. Devices saved before this switch existed start with tax off. */
   if(typeof S.settings.taxOn!=="boolean")S.settings.taxOn=false;
-  /* feesV 3 (Kyle, Dec 11): credit 2.49% + 10c, debit 0.06% + 10c, both before HST. */
-  if(!(S.settings.feesV>=3)){S.settings.fees={credit:{pct:2.49,fixed:10},debit:{pct:0.06,fixed:10}};S.settings.feesV=3;}
-  if(typeof S.settings.termTax!=="number")S.settings.termTax=13;
   if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
 }
 function taxOn(){return S.settings.taxOn===true;}
-/* Card machine fees (Kyle, Dec 11): staff punch the menu total into the shop's card machine, and the machine
-   adds its own fee on top (credit 2.49% + 10c, debit 0.06% + 10c). The register quotes the customer the highest
-   price (credit), and shows debit and cash as savings. Display maths only: nothing here talks to the card machine. */
-function fee(kind){var f=(S.settings.fees||{})[kind]||{pct:0,fixed:0};return {pct:Number(f.pct)||0,fixed:Math.round(Number(f.fixed)||0)};}
-/* What the card machine shows the customer for a punched-in amount p (cents): it adds HST (termTax) on top,
-   and for credit its surcharge (pct + fixed), which is taxed too. Checked against the shop's machine:
-   Kyle, Dec 11: $2.85 -> Credit $3.41, Debit $3.33, Cash $3.22. The fee is rounded to the cent, then HST is added. */
-function custPrice(p,kind){if(p<=0)return 0;var f=fee(kind),t=1+(Number(S.settings.termTax)||0)/100;return Math.round((p+Math.round(p*f.pct/100)+f.fixed)*t);}
-function feeOn(p,kind){return custPrice(p,kind)-custPrice(p,"cash");}
-function withFee(p,kind){return custPrice(p,kind);}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
 function isAdmin(){var m=me();return !!(m&&m.admin);}
 function owners(){return S.staff.filter(function(x){return x.admin;});}
@@ -323,11 +306,7 @@ function renderCart(){
   var c=calc(S.cart);
   $("sum").innerHTML=(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
     '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>':'')+
-      (function(){var cr=custPrice(c.total,"credit"),db=custPrice(c.total,"debit"),ca=custPrice(c.total,"cash");
-      return '<div class="total"><span>Total:</span><span>'+money(cr)+'</span></div>'+
-      '<div class="save"><span>Debit '+money(db)+'</span><span>'+(cr>db?'save '+money(cr-db):'')+'</span></div>'+
-      '<div class="save"><span>Cash '+money(ca)+'</span><span>'+(cr>ca?'save '+money(cr-ca):'')+'</span></div>';})()+
-    '<div class="punch"><div><span>Punch In Terminal</span><span>'+money(c.total)+'</span></div></div>';
+    '<div class="total"><span>TOTAL</span><span>'+money(c.total)+'</span></div>';
   [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length;});
 }
 function addLine(item,mods){
@@ -377,7 +356,6 @@ function finish(pay){
   if(!S.cart.length||!PAY[pay])return;
   var c=calc(S.cart),who=me(),o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){return {name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};}),sub:c.sub,tax:c.tax,total:c.total,v:false,
     pay:pay,staff:who?who.name:"",staffId:who?who.id:null};
-  o.paid=custPrice(c.total,pay==="gift"?"cash":pay);o.fee=feeOn(c.total,pay==="gift"?"cash":pay);
   if(pastTs)o.manual=true;
   S.orders.push(o);
   toast("Sale #"+S.seq+" saved · "+PAY[pay]+" · "+money(c.total)+(pastTs?" · "+longDate(pastTs):""));
@@ -393,15 +371,15 @@ function renderToday(){
   if(!viewDay)viewDay=today;
   var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;}).sort(function(a,b){return a.ts-b.ts;});
   var good=os.filter(function(o){return !o.v;});
-  var t={sub:0,tax:0,total:0,paid:0},by={},sold={};
-  good.forEach(function(o){t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.paid+=o.paid||0;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
+  var t={sub:0,tax:0,total:0},by={},sold={};
+  good.forEach(function(o){t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
   var names=Object.keys(sold).sort(function(a,b){return sold[b]-sold[a];});
   var dl2=new Date(viewDay+"T12:00").toLocaleDateString([], {weekday:"long",month:"long",day:"numeric"});
   function tile(l,v){return '<div class="tile"><small>'+l+'</small><b>'+v+'</b></div>';}
   $("today").innerHTML=
     '<div class="row"><h2 style="margin:0;flex:1">'+(viewDay===today?"Today":esc(dl2))+'</h2>'+
       '<div class="navs"><button class="btn" data-day="-1" aria-label="Day before">‹</button><input type="date" id="dayPick" value="'+esc(viewDay)+'" max="'+today+'" style="padding:10px;border:1px solid var(--line);border-radius:10px"><button class="btn" data-day="1" aria-label="Day after"'+(viewDay>=today?" disabled":"")+'>›</button></div></div>'+
-    '<div class="tiles">'+tile("Sales",good.length)+tile("Total punched in",money(t.total))+(t.paid?tile("Customer paid (with HST)",money(t.paid)):'')+
+    '<div class="tiles">'+tile("Sales",good.length)+tile("Total",money(t.total))+
       (t.tax||taxOn()?tile(esc(S.settings.taxName),money(t.tax)):'')+
       Object.keys(PAY).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+
       (by.none?tile("Payment not set",money(by.none)):'')+'</div>'+
@@ -420,8 +398,7 @@ function openDetail(k){
   $("dlg").innerHTML='<h2>Sale #'+o.no+'</h2><div class="note">'+esc(longDate(o.ts))+(o.staff?" · "+esc(o.staff):"")+(o.manual?" · entered later":"")+'</div>'+
     '<div class="list" style="margin:12px 0">'+o.lines.map(function(l){return '<div><div class="grow">'+l.qty+'× '+esc(l.name)+(l.mods.length?'<small>'+esc(l.mods.join(", "))+'</small>':'')+'</div><span class="num">'+money(l.unit*l.qty)+'</span></div>';}).join("")+
     (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
-    '<div><div class="grow"><b>Total punched in</b></div><span class="num">'+money(o.total)+'</span></div>'+
-    (o.paid?'<div><div class="grow">Customer paid<small>With HST'+(o.fee?' and '+money(o.fee)+' credit fee':'')+'</small></div><span class="num">'+money(o.paid)+'</span></div>':'')+'</div>'+
+    '<div><div class="grow"><b>Total</b></div><span class="num">'+money(o.total)+'</span></div></div>'+
     (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
     '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
   openDlg();
@@ -528,12 +505,6 @@ function renderSettings(){
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
     '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
     '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label>'+
-    '<h3>Card machine fees</h3><p class="note">Staff punch in the menu total. The card machine adds HST and, for credit, its surcharge (taxed too). The register quotes the credit price as the Total and shows debit and cash as savings, matching the machine.</p>'+
-    '<label class="f">HST the card machine adds (%)<input id="sTermTax" inputmode="decimal" value="'+esc(S.settings.termTax)+'"></label>'+
-    '<label class="f">Credit fee (%)<input id="sCrPct" inputmode="decimal" value="'+esc(fee("credit").pct)+'"></label>'+
-    '<label class="f">Credit flat fee (cents)<input id="sCrFix" inputmode="numeric" value="'+esc(fee("credit").fixed)+'"></label>'+
-    '<label class="f">Debit fee (%)<input id="sDbPct" inputmode="decimal" value="'+esc(fee("debit").pct)+'"></label>'+
-    '<label class="f">Debit flat fee (cents)<input id="sDbFix" inputmode="numeric" value="'+esc(fee("debit").fixed)+'"></label>'+
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
     '<h3>Data</h3><p class="note">The menu and the day\'s orders are kept in this browser on this tablet only. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
     '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
@@ -656,7 +627,7 @@ document.addEventListener("click",function(e){
   if(d.pay){finish(d.pay);return;}
   if(d.detail){openDetail(d.detail);return;}
   if((d.repay||d.act==="togglevoid"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
-  if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;o.paid=custPrice(o.total,o.pay==="gift"?"cash":o.pay);o.fee=feeOn(o.total,o.pay==="gift"?"cash":o.pay);save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
+  if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
   if(d.day){viewDay=shiftDay(viewDay,+d.day);renderToday();return;}
   if(d.signin){lockSel=d.signin;lockPin="";renderLock();return;}
   if(d.pin){pinKey(d.pin);return;}
@@ -693,9 +664,6 @@ document.addEventListener("click",function(e){
       S.settings.shop=$("sShop").value.trim()||"Register";
       S.settings.taxName=$("sTaxName").value.trim()||"Tax";
       S.settings.taxOn=$("sTaxOn").checked;
-      function num(id,max,dflt){var v=parseFloat($(id).value);return isFinite(v)&&v>=0&&v<=max?v:dflt;}
-      S.settings.termTax=num("sTermTax",30,13);
-      S.settings.fees={credit:{pct:num("sCrPct",20,2.49),fixed:Math.round(num("sCrFix",500,10))},debit:{pct:num("sDbPct",20,0.06),fixed:Math.round(num("sDbFix",500,10))}};
       var r=parseFloat($("sTaxRate").value);S.settings.taxRate=isFinite(r)&&r>=0&&r<100?r:13;
       save();$("shop").textContent=S.settings.shop;renderSettings();toast("Settings saved");break;
     case "backup":showBackup();break;
