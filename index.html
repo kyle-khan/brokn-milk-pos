@@ -235,7 +235,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual. */
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip. */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
 function migrate(){
@@ -371,8 +371,8 @@ function renderToday(){
   if(!viewDay)viewDay=today;
   var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;}).sort(function(a,b){return a.ts-b.ts;});
   var good=os.filter(function(o){return !o.v;});
-  var t={sub:0,tax:0,total:0},by={},sold={};
-  good.forEach(function(o){t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
+  var t={sub:0,tax:0,total:0,tip:0},by={},sold={};
+  good.forEach(function(o){t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.tip+=o.tip||0;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
   var names=Object.keys(sold).sort(function(a,b){return sold[b]-sold[a];});
   var dl2=new Date(viewDay+"T12:00").toLocaleDateString([], {weekday:"long",month:"long",day:"numeric"});
   function tile(l,v){return '<div class="tile"><small>'+l+'</small><b>'+v+'</b></div>';}
@@ -382,11 +382,11 @@ function renderToday(){
     '<div class="tiles">'+tile("Sales",good.length)+tile("Total",money(t.total))+
       (t.tax||taxOn()?tile(esc(S.settings.taxName),money(t.tax)):'')+
       Object.keys(PAY).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+
-      (by.none?tile("Payment not set",money(by.none)):'')+'</div>'+
+      (by.none?tile("Payment not set",money(by.none)):'')+tile("Tips",money(t.tip))+'</div>'+
     '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
     '<h3>Sales</h3>'+(os.length?'<div class="list">'+os.slice().reverse().map(function(o){
-      return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b> '+payChip(o.pay)+'<small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small><small>'+(o.staff?esc(o.staff):"")+(o.manual?(o.staff?" · ":"")+"entered later":"")+(o.v?" · voided":"")+'</small></div><span class="num">'+money(o.total)+'</span>'+
+      return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b> '+payChip(o.pay)+'<small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small><small>'+(o.staff?esc(o.staff):"")+(o.manual?(o.staff?" · ":"")+"entered later":"")+(o.v?" · voided":"")+'</small></div><span class="num">'+money(o.total)+(o.tip?'<small>+ '+money(o.tip)+' tip</small>':'')+'</span>'+
         '<button class="btn" data-detail="'+o.no+'_'+o.ts+'">Details</button></div>';
     }).join("")+'</div>':'<div class="empty">No sales on this day.</div>')+
     (names.length?'<h3>Items sold</h3><div class="list">'+names.map(function(n){return '<div><div class="grow">'+esc(n)+'</div><span class="num">'+sold[n]+'</span></div>';}).join("")+'</div>':'');
@@ -398,7 +398,9 @@ function openDetail(k){
   $("dlg").innerHTML='<h2>Sale #'+o.no+'</h2><div class="note">'+esc(longDate(o.ts))+(o.staff?" · "+esc(o.staff):"")+(o.manual?" · entered later":"")+'</div>'+
     '<div class="list" style="margin:12px 0">'+o.lines.map(function(l){return '<div><div class="grow">'+l.qty+'× '+esc(l.name)+(l.mods.length?'<small>'+esc(l.mods.join(", "))+'</small>':'')+'</div><span class="num">'+money(l.unit*l.qty)+'</span></div>';}).join("")+
     (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
-    '<div><div class="grow"><b>Total</b></div><span class="num">'+money(o.total)+'</span></div></div>'+
+    '<div><div class="grow"><b>Total</b></div><span class="num">'+money(o.total)+'</span></div>'+
+    (o.tip?'<div><div class="grow">Tip</div><span class="num">'+money(o.tip)+'</span></div>':'')+'</div>'+
+    (isAdmin()?'<label class="f">Tip (from the card machine or hub.cpos.com)<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(o.tip?(o.tip/100).toFixed(2):'')+'"></label><div class="row"><button class="btn" data-act="savetip">Save tip</button></div>':'')+
     (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
     '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
   openDlg();
@@ -422,9 +424,9 @@ function startPast(){
 }
 function csvCell(v){v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function buildCsv(os){
-  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later"]];
+  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip"]];
   os.forEach(function(o){
-    rows.push([o.no,dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":""]);
+    rows.push([o.no,dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2)]);
   });
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n");
 }
@@ -626,7 +628,7 @@ document.addEventListener("click",function(e){
   if(d.edit){openEdit(d.edit);return;}
   if(d.pay){finish(d.pay);return;}
   if(d.detail){openDetail(d.detail);return;}
-  if((d.repay||d.act==="togglevoid"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
+  if((d.repay||d.act==="togglevoid"||d.act==="savetip"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
   if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
   if(d.day){viewDay=shiftDay(viewDay,+d.day);renderToday();return;}
   if(d.signin){lockSel=d.signin;lockPin="";renderLock();return;}
@@ -648,6 +650,9 @@ document.addEventListener("click",function(e){
     case "firststaff":firstStaff();break;
     case "addstaff":openStaff(null);break;
     case "savestaff":saveStaff();break;
+    case "savetip":var to=findOrder(detailKey);if(to){var tv=String($("tipIn").value).replace(/[$\s]/g,""),tn=tv===""?0:parseFloat(tv);
+      if(!isFinite(tn)||tn<0||tn>10000){toast("Type the tip like 1.50");break;}
+      to.tip=Math.round(tn*100);save();openDetail(detailKey);renderToday();toast(to.tip?"Tip saved: "+money(to.tip):"Tip cleared");}break;
     case "togglevoid":var vo=findOrder(detailKey);if(vo){vo.v=!vo.v;save();openDetail(detailKey);renderToday();}break;
     case "addpast":openPast();break;
     case "startpast":startPast();break;

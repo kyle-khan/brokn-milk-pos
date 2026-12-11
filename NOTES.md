@@ -57,3 +57,7 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Kyle, Dec 11: removed the card-fee and HST quote screen (PRs 14-17). The register is back to the PR 13 state: it shows the menu total only (Regular coffee = TOTAL $2.85), with sign-in, owners, saved sales and the Debit/Credit/Gift card/Cash buttons kept.
 - Devices that ran the fee version keep settings.fees, feesV, termTax and per-order paid/fee in bm_register_v1. They are left in place and unused (never remove fields).
 - Meat Department Beta (kyle-khan/meat-department-pos) still has the fee-quote version; it was checked to match Brokn Milk main before this revert (only name, colour and storage key differ).
+
+## Tips (thread #5, Dec 11)
+- Kyle, Dec 11: asked to record tips. New per-order field tip (cents, 0 or missing = none). Owners add or change it in Sales > Details > Tip > Save tip, on any day. Shown on the sale row ("+ $1.50 tip"), as a Tips tile in the day totals, and as a Tip column at the end of the CSV. Tips are not in Total or the payment-type totals (Total stays the menu price).
+- Tips happen on the card machine; the register never asks for them at checkout. Kyle looks each tip up himself in hub.cpos.com and keys it in. Never copy the shop's real tip amounts into the repo or chat.
