@@ -11,7 +11,9 @@ self.addEventListener("activate",function(e){
 });
 self.addEventListener("fetch",function(e){
   var r=e.request;
-  if(r.method!=="GET"||new URL(r.url).origin!==self.location.origin)return;
+  var u=new URL(r.url);
+  /* Online sync calls (/api/) always go to the network, never the offline copy. */
+  if(r.method!=="GET"||u.origin!==self.location.origin||u.pathname.indexOf("/api/")===0)return;
   e.respondWith(fetch(r).then(function(res){
     if(res&&res.ok){var copy=res.clone();caches.open(CACHE).then(function(c){c.put(r,copy);});}
     return res;
