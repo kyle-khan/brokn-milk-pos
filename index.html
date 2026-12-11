@@ -144,6 +144,7 @@ label.c input{width:24px;height:24px}
 .ftabs{display:flex;gap:6px;margin:10px 0 4px}.ftabs button{flex:1;padding:11px;border-radius:10px;background:var(--chip);font-weight:700}.ftabs button.on{background:var(--brand);color:#fff}
 .flv{margin:10px 0}
 .fl .pq{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}.fl .pq input{width:58px;padding:11px 6px;border:1px solid var(--line);border-radius:10px;font-size:17px;text-align:center}
+.wafadd{display:flex;align-items:center;gap:8px;margin:6px 0 10px}.wafadd b{font-size:22px;min-width:34px;text-align:center}.wafadd .btn{min-height:46px}
 .wafleft{margin:12px 0;font-weight:700;font-size:16px}.wafleft input{width:70px;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:17px;text-align:center;margin:0 6px}
 .wafh{background:#f6f1e7;border-radius:10px;padding:8px 12px;font-size:14px;margin-top:10px}.fl{display:flex;gap:8px;align-items:center;margin:6px 0}
 .fl .fin{flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:#fff}
@@ -509,7 +510,7 @@ function openFlavours(setup){
 }
 function drawFlavours(){
   var y=fe.tab==="ice"&&S.flavours&&S.flavours.day!==dayKey(Date.now())?S.flavours.list:[];
-  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour and item editor')+'</h2><div class="ftabs"><button data-ftab="ice" class="'+(fe.tab==="ice"?"on":"")+'">Ice cream</button>'+Object.keys(KINDS).map(function(k){return '<button data-ftab="'+k+'" class="'+(fe.tab===k?"on":"")+'">'+KINDS[k].label+'</button>';}).join("")+'</div><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, All out? when it runs out, X to remove.')+'</div><div class="flv">';
+  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour and item editor')+'</h2><div class="ftabs"><button data-ftab="ice" class="'+(fe.tab==="ice"?"on":"")+'">Scoops</button>'+Object.keys(KINDS).map(function(k){return '<button data-ftab="'+k+'" class="'+(fe.tab===k?"on":"")+'">'+KINDS[k].label+'</button>';}).join("")+'</div><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, All out? when it runs out, X to remove.')+'</div><div class="flv">';
   fe.set.forEach(function(f,ix){
     if(fe.edit===ix){h+='<div class="fl"><input class="fin" data-fedit="'+ix+'" value="'+esc(f.name)+'" autocomplete="off"><button class="btn" data-act="feok">OK</button></div>';return;}
     if(fe.rm===ix){h+='<div class="fl ask"><span>Remove <b>'+esc(f.name)+'</b>?</span><button class="btn" data-act="fermno">Keep</button><button class="btn danger" data-act="fermyes">Remove</button></div>';return;}
@@ -519,7 +520,9 @@ function drawFlavours(){
   });
   fe.drafts.forEach(function(d,ix){h+='<div class="fl"><input class="fin" data-fdraft="'+ix+'" value="'+esc(d)+'" placeholder="'+(fe.set.length+ix===0?'e.g. Chocolate':'Next flavour')+'" autocomplete="off"></div>';});
   h+='</div>'+(fe.tab==="ice"?(fe.setup&&fe.wh.html?'<div class="wafh">'+fe.wh.html+'</div>':'')+(fe.setup?'<label class="f">How many waffle cones did you make today?'+(fe.wh.guess!=null?' <small>(filled in from before, change it if needed)</small>':'')+'<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>':
-      '<div class="wafleft">There are <input id="feWaf" inputmode="numeric" placeholder="0" value="'+esc(fe.waffles)+'" autocomplete="off"> waffle cones left</div>'):
+      '<div class="wafleft">There are <input id="feWaf" inputmode="numeric" placeholder="0" value="'+esc(fe.waffles)+'" autocomplete="off"> waffle cones left</div>'+
+      (fe.wadd==null?'<button class="btn" data-act="wafadd">+ Add waffle cones</button>':
+        '<div class="wafadd"><button class="btn" data-act="wafminus" aria-label="Fewer">−</button><b>'+fe.wadd+'</b><button class="btn" data-act="wafplus" aria-label="More">+</button><button class="btn primary" data-act="wafgo">Add '+fe.wadd+'</button><button class="btn" data-act="wafno">Cancel</button></div>')):
     '<div class="note">'+(fe.setup?KINDS[fe.tab].note:'')+KINDS[fe.tab].one+' flavours stay the same day to day until you change them.</div>');
   if(fe.reset)h+='<div class="fl ask"><span>Clear every flavour for today?</span><button class="btn" data-act="feresetno">Cancel</button><button class="btn danger" data-act="feresetyes">Reset all</button></div>';
   h+='<div class="row">'+(fe.setup&&y.length&&!fe.set.length?'<button class="btn" data-act="feyday">Use yesterday\'s</button>':'')+
@@ -550,7 +553,7 @@ function feDone(){
   if(fe.edit!=null)feEditSave();
   feCommit(-1);
   if(fe.tab!=="ice")feTab("ice");
-  if(fe.setup&&!fe.set.length){toast("Type at least one ice cream flavour, or tap Not now.");drawFlavours();return;}
+  if(fe.setup&&!fe.set.length){toast("Type at least one scoop flavour, or tap Not now.");drawFlavours();return;}
   var wv=String(fe.waffles).trim(),wn=wv===""?null:parseInt(wv,10);
   if(wv!==""&&!(wn>=0&&wn<1000)){toast("Type the waffle cones as a number.");drawFlavours();return;}
   var bad=false,lists={};Object.keys(KINDS).forEach(function(k){lists[KINDS[k].key]=fe.tabs[k].set.map(function(f){var o={name:f.name,out:!!f.out},v=String(f.left==null?"":f.left).trim();
@@ -964,6 +967,14 @@ document.addEventListener("click",function(e){
     case "feyday":fe.set=S.flavours.list.map(function(f){return {name:f.name,out:false};});feCommit(-1);drawFlavours();break;
     case "feskip":fe=null;closeDlg();break;
     case "fedone":feDone();break;
+    /* Add waffle cones (Kyle, Dec 11): a counter starting at 5 that adds to the cones left, saved straight away. */
+    case "wafadd":fe.wadd=5;fe.focus=null;drawFlavours();break;
+    case "wafminus":fe.wadd=Math.max(1,fe.wadd-1);drawFlavours();break;
+    case "wafplus":fe.wadd=Math.min(200,fe.wadd+1);drawFlavours();break;
+    case "wafno":fe.wadd=null;drawFlavours();break;
+    case "wafgo":var addN=fe.wadd;fe.waffles=String((parseInt(fe.waffles,10)||0)+addN);fe.wadd=null;
+      if(S.flavours&&S.flavours.day===dayKey(Date.now())){S.flavours.waffles=(typeof S.flavours.waffles==="number"?S.flavours.waffles:usedToday(isWafLine))+addN;S.waffleLog=S.waffleLog||{};S.waffleLog[S.flavours.day]=S.flavours.waffles;save();}
+      drawFlavours();toast("Added "+addN+" waffle cones");break;
     case "pincancel":var bk=pinBack;pinFn=null;if(bk&&findOrder(bk))openDetail(bk);else closeDlg();break;
     case "yes":var f=confirmFn;closeDlg();if(f)f();break;
     case "addpick":if(pick){var p=pick;var ms=p.item.mods.filter(function(x,ix){return p.on[ix];}).map(function(x){return {name:x.name,price:x.price};});closeDlg();addLine(p.item,ms);}break;
