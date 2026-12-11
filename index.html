@@ -58,8 +58,12 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .qty span{min-width:24px;text-align:center;font-weight:700}
 .sum{border-top:1px solid var(--line);padding:10px 14px 4px}
 .sum div{display:flex;justify-content:space-between;padding:2px 0;color:var(--muted);font-variant-numeric:tabular-nums}
-.sum .total{color:var(--ink);font-size:34px;font-weight:800;padding-top:4px;align-items:baseline}
+.sum .total{color:var(--ink);font-size:24px;font-weight:800;padding-top:4px;align-items:baseline}
 .sum .total span:first-child{font-size:16px;font-weight:700}
+.sum .punch{display:block;color:var(--ink);border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}
+.sum .punch>b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.sum .punch div{display:flex;justify-content:space-between;align-items:baseline;color:var(--ink);font-size:28px;font-weight:800;padding:0}
+.sum .punch div span:first-child{font-size:16px;font-weight:700}
 .hint{font-size:13px;color:var(--muted);padding:0 14px 6px}
 .acts{display:flex;gap:8px;padding:8px 14px 14px}
 .btn{padding:14px 16px;border-radius:12px;font-weight:700;min-height:52px;background:var(--chip)}
@@ -70,8 +74,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 @media (max-width:760px){
   #v-register{flex-direction:column}
   .left{min-height:0}
-  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:50vh}
-  .sum .total{font-size:28px}
+  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:62vh}
+  .hint{display:none}
+  .sum .total{font-size:22px}
+  .sum .punch div{font-size:24px}
   header h1{max-width:100%}
   nav{margin-left:0;width:100%}
   nav button{flex:1;padding:10px 6px}
@@ -165,7 +171,7 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
       <h2><span>Current order <span id="orderNo"></span></span><button class="clr" data-act="clear">Clear</button></h2>
       <div class="lines" id="lines"></div>
       <div class="sum" id="sum"></div>
-      <div class="hint">Key card totals into the card machine, then tap how they paid to save the sale. This screen takes no payments.</div>
+      <div class="hint">Say the Total. For card, punch the Credit or Debit amount into the card machine (it adds its fee). Then tap how they paid. This screen takes no payments.</div>
       <div class="pay" id="payBtns">
         <button class="p-debit" data-pay="debit">Debit</button>
         <button class="p-credit" data-pay="credit">Credit</button>
@@ -243,9 +249,21 @@ function migrate(){
   if(S.staff.length&&!S.staff.some(function(x){return x.admin;}))S.staff.forEach(function(x){x.admin=true;});
   /* Kyle, Dec 11: stop charging tax. Devices saved before this switch existed start with tax off. */
   if(typeof S.settings.taxOn!=="boolean")S.settings.taxOn=false;
+  if(!S.settings.fees)S.settings.fees={credit:{pct:2.49,fixed:10},debit:{pct:0.06,fixed:10}};
   if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
 }
 function taxOn(){return S.settings.taxOn===true;}
+/* Card machine fees (Kyle, Dec 11): the shop's card machine adds its own fee on top of what is keyed in.
+   punchIn() backs the fee out so that keyed amount + machine fee = the total the customer was told.
+   Display maths only: nothing here talks to the card machine. */
+function fee(kind){var f=(S.settings.fees||{})[kind]||{pct:0,fixed:0};return {pct:Number(f.pct)||0,fixed:Math.round(Number(f.fixed)||0)};}
+function withFee(p,kind){var f=fee(kind);return p+Math.round(p*f.pct/100)+f.fixed;}
+function punchIn(total,kind){
+  var f=fee(kind);if(total<=f.fixed)return total;
+  var g=Math.round((total-f.fixed)/(1+f.pct/100)),best=g,bd=1e9;
+  for(var p=g-2;p<=g+2;p++){var d=withFee(p,kind)-total;var sc=Math.abs(d)*2+(d>0?1:0);if(sc<bd){bd=sc;best=p;}}
+  return best;
+}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
 function isAdmin(){var m=me();return !!(m&&m.admin);}
 function owners(){return S.staff.filter(function(x){return x.admin;});}
@@ -304,7 +322,8 @@ function renderCart(){
   var c=calc(S.cart);
   $("sum").innerHTML=(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
     '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>':'')+
-    '<div class="total"><span>TOTAL</span><span>'+money(c.total)+'</span></div>';
+      '<div class="total"><span>Total:</span><span>'+money(c.total)+'</span></div>'+
+    '<div class="punch"><b>Punch In Terminal</b><div><span>Credit</span><span>'+money(S.cart.length?punchIn(c.total,"credit"):0)+'</span></div><div><span>Debit</span><span>'+money(S.cart.length?punchIn(c.total,"debit"):0)+'</span></div></div>';
   [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length;});
 }
 function addLine(item,mods){
@@ -503,6 +522,11 @@ function renderSettings(){
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
     '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
     '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label>'+
+    '<h3>Card machine fees</h3><p class="note">The card machine adds these on top of what is punched in. The register shows the amount to punch in so the customer pays the total.</p>'+
+    '<label class="f">Credit fee (%)<input id="sCrPct" inputmode="decimal" value="'+esc(fee("credit").pct)+'"></label>'+
+    '<label class="f">Credit flat fee (cents)<input id="sCrFix" inputmode="numeric" value="'+esc(fee("credit").fixed)+'"></label>'+
+    '<label class="f">Debit fee (%)<input id="sDbPct" inputmode="decimal" value="'+esc(fee("debit").pct)+'"></label>'+
+    '<label class="f">Debit flat fee (cents)<input id="sDbFix" inputmode="numeric" value="'+esc(fee("debit").fixed)+'"></label>'+
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
     '<h3>Data</h3><p class="note">The menu and the day\'s orders are kept in this browser on this tablet only. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
     '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
@@ -662,6 +686,8 @@ document.addEventListener("click",function(e){
       S.settings.shop=$("sShop").value.trim()||"Register";
       S.settings.taxName=$("sTaxName").value.trim()||"Tax";
       S.settings.taxOn=$("sTaxOn").checked;
+      function num(id,max,dflt){var v=parseFloat($(id).value);return isFinite(v)&&v>=0&&v<=max?v:dflt;}
+      S.settings.fees={credit:{pct:num("sCrPct",20,2.49),fixed:Math.round(num("sCrFix",500,10))},debit:{pct:num("sDbPct",20,0.06),fixed:Math.round(num("sDbFix",500,10))}};
       var r=parseFloat($("sTaxRate").value);S.settings.taxRate=isFinite(r)&&r>=0&&r<100?r:13;
       save();$("shop").textContent=S.settings.shop;renderSettings();toast("Settings saved");break;
     case "backup":showBackup();break;
