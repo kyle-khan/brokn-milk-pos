@@ -120,3 +120,5 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Dec 11: PR 39 makes sw.js open the saved copy when the site answers with an error page, not only with no network.
 - Dec 11 5:55 PM: Kyle created D1 pos-data in the main account, bound it as DB on the Pages project and added the SETUP_CODE secret. Bindings apply from the next deploy.
 - Dec 11 (thread #6): when nothing is online yet, a device asks "Is this the shop's register?" before uploading, so a spare device (Kyle's iPad) can't set the shop's data by mistake. "No" leaves it signed in but unlinked (bm_sync_v1.wait) until "Link this device" in Settings.
+- Kyle, Dec 11 (thread #6): the risky Settings buttons are for the Administrative account only, not owners: Restore from backup, Restart order numbers, Delete all saved orders, Reset menu, and under Online sync: Change password, Sign out of sync and Online logins. Owners still see the sync status, Sync now and Copy backup.
+- Dec 11 6:02 PM: Kyle created the main online login on the shop register and it synced (shop data is now online).
