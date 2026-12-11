@@ -139,7 +139,7 @@ label.c input{width:24px;height:24px}
 .mods button{padding:14px 10px;border-radius:12px;background:var(--chip);font-weight:600;min-height:54px}
 .mods button.on{background:var(--brand);color:#fff}
 .mods button.out{opacity:.45;text-decoration:line-through}.mods button small{display:block;font-size:12px}
-.mods.cones{grid-template-columns:1fr 1fr 1fr}
+.mods.cones{grid-template-columns:1fr 1fr}
 .mods button small{font-weight:700;color:#1d7a4f}.mods button.on small{color:#cfe}.mods button small.none{color:var(--bad)}
 .ftabs{display:flex;gap:6px;margin:10px 0 4px}.ftabs button{flex:1;padding:11px;border-radius:10px;background:var(--chip);font-weight:700}.ftabs button.on{background:var(--brand);color:#fff}
 .flv{margin:10px 0}
@@ -459,7 +459,7 @@ function drawScoop(){
     body='<h3>Flavour</h3><div class="mods">'+todayFlavours().map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-sfl="'+ix+'" class="'+(pick.fl[ix]?"on":"")+'">'+esc(f.name)+'</button>';}).join("")+'</div>';
     nav='<button class="btn" data-act="close">Cancel</button>';
   }else if(pick.step===2){
-    var cones=[{k:"cup",n:"Cup",p:0},{k:"sugar",n:"Sugar cone",p:0},{k:"waffle",n:"Waffle cone",p:w?w.price:0}];
+    var cones=[{k:"cup",n:"Cup",p:0},{k:"sugar",n:"Sugar cone",p:0},{k:"cupcone",n:"Cup + cone",p:0},{k:"waffle",n:"Waffle cone",p:w?w.price:0}];
     body='<h3>Cone</h3><div class="mods cones">'+cones.map(function(c){var wl=c.k==="waffle"?wafflesLeft():null;return '<button data-scone="'+c.k+'" class="'+(pick.cone===c.k?"on":"")+'">'+c.n+(c.p?' +'+money(c.p):'')+(wl!=null?'<small class="'+(wl<=0?'none':'')+'">'+(wl>0?wl+' left':'None left')+'</small>':'')+'</button>';}).join("")+'</div>';
     nav='<button class="btn" data-act="close">Cancel</button>'+(hasFl?'<button class="btn" data-act="sback">Back</button>':'');
   }else{
@@ -476,7 +476,7 @@ function scoopNext(){
 function scoopAdd(){
   var i=pick.item,fl=todayFlavours(),w=i.mods.filter(function(x){return /waffle/i.test(x.name);})[0],ms=[];
   fl.forEach(function(f,ix){if(pick.fl[ix])ms.push({name:f.name,price:0});});
-  ms.push(pick.cone==="waffle"?{name:"Waffle cone",price:w?w.price:0}:{name:pick.cone==="sugar"?"Sugar cone":"Cup",price:0});
+  ms.push(pick.cone==="waffle"?{name:"Waffle cone",price:w?w.price:0}:{name:pick.cone==="sugar"?"Sugar cone":pick.cone==="cupcone"?"Cup + cone":"Cup",price:0});
   i.mods.forEach(function(x,ix){if(pick.on[ix]&&!/waffle/i.test(x.name))ms.push({name:x.name,price:x.price});});
   closeDlg();addLine(i,ms);
 }
@@ -509,13 +509,13 @@ function openFlavours(setup){
 }
 function drawFlavours(){
   var y=fe.tab==="ice"&&S.flavours&&S.flavours.day!==dayKey(Date.now())?S.flavours.list:[];
-  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour and item editor')+'</h2><div class="ftabs"><button data-ftab="ice" class="'+(fe.tab==="ice"?"on":"")+'">Ice cream</button>'+Object.keys(KINDS).map(function(k){return '<button data-ftab="'+k+'" class="'+(fe.tab===k?"on":"")+'">'+KINDS[k].label+'</button>';}).join("")+'</div><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, 86 when it runs out, X to remove.')+'</div><div class="flv">';
+  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour and item editor')+'</h2><div class="ftabs"><button data-ftab="ice" class="'+(fe.tab==="ice"?"on":"")+'">Ice cream</button>'+Object.keys(KINDS).map(function(k){return '<button data-ftab="'+k+'" class="'+(fe.tab===k?"on":"")+'">'+KINDS[k].label+'</button>';}).join("")+'</div><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, All out? when it runs out, X to remove.')+'</div><div class="flv">';
   fe.set.forEach(function(f,ix){
     if(fe.edit===ix){h+='<div class="fl"><input class="fin" data-fedit="'+ix+'" value="'+esc(f.name)+'" autocomplete="off"><button class="btn" data-act="feok">OK</button></div>';return;}
     if(fe.rm===ix){h+='<div class="fl ask"><span>Remove <b>'+esc(f.name)+'</b>?</span><button class="btn" data-act="fermno">Keep</button><button class="btn danger" data-act="fermyes">Remove</button></div>';return;}
     h+='<div class="fl'+(f.out?' out':'')+'"><button class="fname" data-fname="'+ix+'">'+esc(f.name)+(f.out?' <small>All out</small>':'')+'</button>'+
       (fe.tab!=="ice"?'<label class="pq"><input data-pq="'+ix+'" inputmode="numeric" placeholder="0" value="'+esc(f.left||"")+'" autocomplete="off"><span>left</span></label>':'')+
-      (fe.setup&&fe.tab==="ice"?'':'<button class="btn f86" data-f86="'+ix+'">'+(f.out?'Back in':'86')+'</button>')+'<button class="btn fx" data-frm="'+ix+'" aria-label="Remove">✕</button></div>';
+      (fe.setup&&fe.tab==="ice"?'':'<button class="btn f86" data-f86="'+ix+'">'+(f.out?'Back in?':'All out?')+'</button>')+'<button class="btn fx" data-frm="'+ix+'" aria-label="Remove">✕</button></div>';
   });
   fe.drafts.forEach(function(d,ix){h+='<div class="fl"><input class="fin" data-fdraft="'+ix+'" value="'+esc(d)+'" placeholder="'+(fe.set.length+ix===0?'e.g. Chocolate':'Next flavour')+'" autocomplete="off"></div>';});
   h+='</div>'+(fe.tab==="ice"?(fe.setup&&fe.wh.html?'<div class="wafh">'+fe.wh.html+'</div>':'')+(fe.setup?'<label class="f">How many waffle cones did you make today?'+(fe.wh.guess!=null?' <small>(filled in from before, change it if needed)</small>':'')+'<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>':
