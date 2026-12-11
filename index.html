@@ -188,6 +188,7 @@ label.c input{width:24px;height:24px}
 .keypad button{min-height:66px;border-radius:14px;background:var(--chip);font-size:26px;font-weight:700}
 .keypad button.ok{background:var(--ok);color:#fff;font-size:20px}
 .navs{display:flex;gap:6px}
+.syncchip{background:rgba(255,255,255,.14);color:#fff;padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600;white-space:nowrap}
 textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:8px}
 </style>
 </head>
@@ -346,10 +347,11 @@ var ADMIN_PINH="daef62b4";
 function pinHash(pin){var h=2166136261;pin="bm-pin:"+pin;for(var i=0;i<pin.length;i++){h^=pin.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(16);}
 var PAY={debit:"Debit",credit:"Credit",gift:"Gift card",cash:"Cash",voucher:"Vouchers"};
 function payChip(p){return PAY[p]?'<span class="chip p-'+p+'">'+PAY[p]+'</span>':'<span class="chip p-none">Not set</span>';}
-function save(){
+function localSave(){
   try{localStorage.setItem(KEY,JSON.stringify(S));storageOk=true;}catch(e){storageOk=false;}
   $("warn").hidden=storageOk;
 }
+function save(){localSave();syncSoon();}
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function money(c){var n=Math.round(c),s=n<0?"-":"";n=Math.abs(n);return s+"$"+Math.floor(n/100).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",")+"."+("0"+(n%100)).slice(-2);}
@@ -931,9 +933,10 @@ function renderSettings(){
     '<label class="f">Debit fee (%)<input id="sDbPct" inputmode="decimal" value="'+esc(S.settings.fees.debit.pct)+'"></label>'+
     '<label class="f">Debit flat fee (cents)<input id="sDbFix" inputmode="numeric" value="'+esc(S.settings.fees.debit.fixed)+'"></label>'+
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
-    '<h3>Data</h3><p class="note">The menu and the day\'s orders are kept in this browser on this tablet only. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
+    '<h3>Data</h3><p class="note">The menu and orders are kept in this browser on this device. With Online sync on, they are also saved on the shop\'s server and shared with its other signed-in devices. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
     '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
     '<div class="row"><button class="btn" data-act="backup">Copy backup</button><button class="btn" data-act="restore">Restore from backup</button></div><div id="bkBox"></div>'+
+    '<div id="syncBox">'+syHtml()+'</div>'+
     '<div class="row"><button class="btn" data-act="resetno">Restart order numbers at 1</button><button class="btn danger" data-act="wipeorders">Delete all saved orders</button><button class="btn danger" data-act="resetmenu">Reset menu to placeholders</button></div>';
 }
 
@@ -974,7 +977,9 @@ function renderLock(){
       '<label class="f">Name<input id="nsName" autocomplete="off"></label>'+
       '<label class="f">PIN (4 to 6 numbers)<input id="nsPin" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
       '<div class="row"><button class="btn primary" data-act="firststaff">Save and sign in</button></div>'+
-      S.staff.filter(function(x){return x.sys;}).map(function(x){return '<div class="sysin"><button data-signin="'+esc(x.id)+'">'+esc(x.name)+'</button></div>';}).join("");
+      S.staff.filter(function(x){return x.sys;}).map(function(x){return '<div class="sysin"><button data-signin="'+esc(x.id)+'">'+esc(x.name)+'</button></div>';}).join("")+
+      /* Online sync (thread #6): a new device can sign in and load the shop's data instead of starting fresh. */
+      (syHere()&&!Y.token?'<h3>Already use this register online?</h3><p class="note">Sign in to load the shop\'s menu, staff and sales on this device.</p><label class="f">Email<input id="syEmail" type="email" autocomplete="username"></label><label class="f">Password<input id="syPw" type="password" autocomplete="current-password"></label><div class="row"><button class="btn dark" data-sy="login">Sign in online</button></div>':'');
     return;
   }
   var sel=S.staff.filter(function(x){return x.id===lockSel;})[0];
@@ -1158,7 +1163,7 @@ document.addEventListener("click",function(e){
     case "restore":showRestore();break;
     case "dorestore":doRestore();break;
     case "resetno":ask("Restart order numbers?","The next order will be #1.","Restart",function(){S.seq=1;save();toast("Next order is #1");});break;
-    case "wipeorders":ask("Delete all saved orders?","Export first if you need them. This cannot be undone.","Delete orders",function(){S.orders=[];save();toast("Orders deleted");});break;
+    case "wipeorders":ask("Delete all saved orders?","Export first if you need them. With Online sync on, they are deleted online and on other devices too. This cannot be undone.","Delete orders",function(){S.orders=[];save();toast("Orders deleted");});break;
     case "resetmenu":ask("Reset the menu?","Your menu changes will be replaced with the placeholder items.","Reset menu",function(){S.menu=defaults().menu;save();toast("Menu reset");});break;
   }
 });
@@ -1167,6 +1172,186 @@ document.addEventListener("input",function(e){var t=e.target;if(fe&&t.id==="feWa
 document.addEventListener("keydown",function(e){var t=e.target;if(!fe||e.key!=="Enter"||!t.dataset)return;
   if(t.dataset.fdraft!=null){e.preventDefault();if(t.value.trim()){feCommit(-1);fe.focus=fe.drafts.length-1;drawFlavours();}}
   else if(t.dataset.fedit!=null){e.preventDefault();feEditSave();drawFlavours();}});
+/* ---------- online sync (thread #6, Kyle Dec 11 2026) ----------
+   The register stays local first: everything is saved on this device as before (bm_register_v1, same shape).
+   When signed in (Settings > Online sync) it also keeps a copy on the shop's server at /api, so another device
+   (Kyle's iPad) sees and can change the same menu, flavours, counts, vouchers, staff and sales.
+   Rows: each top-level field is one row ("s:menu", "s:flavours" ...), each sale is its own row ("o:<uid>"), so sales
+   are merged one by one and never lost. If this device changed a row since its last sync, this device's version wins;
+   otherwise the server's newer version is taken. The cart, the person signed in and the sign-in token stay on the device.
+   Sync state lives under its own key, bm_sync_v1: {token, email, boss, since, base {row: hash of last synced copy}, last, err}. */
+var SKEY="bm_sync_v1",NOSYNC={cart:1,cartV:1,curStaff:1,orders:1};
+var Y=(function(){try{return JSON.parse(localStorage.getItem(SKEY))||{};}catch(e){return {};}})();
+var syBusy=false,syAgain=false,syTimer=null,syStatus=null,syUsers=null,syLink=null;
+function ySave(){try{localStorage.setItem(SKEY,JSON.stringify(Y));}catch(e){}}
+function syHere(){return (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")&&!window.claude&&window.top===window;}
+function syOn(){return !!(Y.token&&syHere());}
+function hsh(s){var a=2166136261,b=5381;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=(Math.imul(b,33)+c)>>>0;}return a.toString(36)+"."+b.toString(36)+"."+s.length.toString(36);}
+/* Sales get a lasting id the first time they sync; built from the sale number and time so two copies of the same old sale match. */
+function oUid(o){if(!o.uid)o.uid="n"+o.no+"t"+Number(o.ts||0).toString(36);return o.uid;}
+function rowsNow(){
+  var r={};
+  Object.keys(S).forEach(function(k){if(!NOSYNC[k]&&S[k]!==undefined&&/^[A-Za-z0-9_]+$/.test(k))r["s:"+k]=JSON.stringify(S[k]);});
+  (S.orders||[]).forEach(function(o){r["o:"+oUid(o)]=JSON.stringify(o);});
+  return r;
+}
+function dirtyRows(cur){
+  var out=[],b=Y.base||{};
+  Object.keys(cur).forEach(function(k){if(hsh(cur[k])!==b[k])out.push({k:k,d:cur[k]});});
+  Object.keys(b).forEach(function(k){if(!(k in cur))out.push({k:k,d:null});});
+  return out;
+}
+function applyRow(k,d){
+  if(k.indexOf("s:")===0){var f=k.slice(2);if(NOSYNC[f])return;if(d===null)delete S[f];else S[f]=JSON.parse(d);return;}
+  if(k.indexOf("o:")!==0)return;
+  var id=k.slice(2),ix=-1;S.orders=S.orders||[];
+  S.orders.forEach(function(o,i){if(oUid(o)===id)ix=i;});
+  if(d===null){if(ix>=0)S.orders.splice(ix,1);return;}
+  var o=JSON.parse(d);
+  if(ix>=0)S.orders[ix]=o;else S.orders.push(o);
+  /* Two devices rang a sale with the same number while apart: give the incoming one the next number (it syncs back). */
+  if(S.orders.some(function(x){return x!==o&&x.no===o.no&&oUid(x)!==id;})){o.no=S.seq;S.seq++;}
+}
+function api(method,path,body){
+  var ctl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctl)ctl.abort();},20000);
+  var h={"content-type":"application/json"};if(Y.token)h.authorization="Bearer "+Y.token;
+  return fetch("/api/"+path,{method:method,headers:h,body:body?JSON.stringify(body):undefined,cache:"no-store",signal:ctl?ctl.signal:undefined})
+    .then(function(r){clearTimeout(t);return r.json().catch(function(){return {};}).then(function(j){if(!r.ok){var e=new Error(j.error||("Server error "+r.status));e.status=r.status;throw e;}return j;});},
+      function(e){clearTimeout(t);var x=new Error("Can't reach the internet right now.");x.offline=true;throw x;});
+}
+/* Don't swap data under someone's fingers: wait while a dialog is open or a box is being typed in. */
+function syHold(){var a=document.activeElement;return $("ov").classList.contains("on")||!!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"));}
+function syRefresh(){
+  migrate();localSave();
+  $("shop").textContent=S.settings.shop;
+  var on=document.querySelector(".view.on"),v=on?on.id:"";
+  if(v==="v-register")renderRegister();else if(v==="v-today")renderToday();else if(v==="v-menu")renderMenu();else if(v==="v-settings")renderSettings();
+  renderLock();
+}
+function syncSoon(ms){if(!syOn())return;clearTimeout(syTimer);syTimer=setTimeout(syncNow,ms==null?2500:ms);}
+function syncNow(){
+  if(!syOn())return Promise.resolve();
+  if(syBusy){syAgain=true;return Promise.resolve();}
+  if(!Y.base){if(!syLink)return syFirst();return Promise.resolve();}
+  syBusy=true;
+  var cur;
+  return api("GET","sync?since="+(Y.since||0)).then(function(p){
+    var held=syHold(),changed=false;cur=rowsNow();
+    if(p.rows.length&&held){syAgain=true;return;}
+    p.rows.forEach(function(r){
+      var b=Y.base[r.k],loc=cur[r.k],dirty=loc===undefined?b!==undefined:hsh(loc)!==b;
+      if(dirty)return;
+      if(r.d===null){if(loc!==undefined){applyRow(r.k,null);changed=true;}delete Y.base[r.k];}
+      else{if(loc!==r.d){applyRow(r.k,r.d);changed=true;}Y.base[r.k]=hsh(r.d);}
+    });
+    Y.since=p.ver;
+    if(changed){syRefresh();}
+    return syPush();
+  }).then(function(){Y.last=Date.now();Y.err="";Y.off=false;},function(e){syFail(e);})
+    .then(function(){ySave();syBusy=false;syDraw();if(syAgain){syAgain=false;syncSoon(4000);}});
+}
+function syPush(){
+  var rows=dirtyRows(rowsNow());
+  if(!rows.length)return Promise.resolve();
+  var part=rows.slice(0,400);
+  return api("POST","sync",{rows:part}).then(function(){
+    part.forEach(function(r){if(r.d===null)delete Y.base[r.k];else Y.base[r.k]=hsh(r.d);});
+    ySave();
+    if(rows.length>400)return syPush();
+  });
+}
+function syFail(e){
+  if(e.status===401){Y.token=null;Y.base=null;Y.err="Signed out of online sync. Sign in again in Settings.";toast(Y.err);}
+  else if(e.offline){Y.off=true;}
+  else Y.err=e.message;
+}
+/* First sync on this device. Server empty: upload everything here. Server has data and this device has its own:
+   ask which to keep. Using the online data saves a copy of this device's data first (bm_register_v1_before_sync). */
+function syFirst(){
+  syBusy=true;
+  return api("GET","sync?since=0").then(function(p){
+    if(!p.rows.length){Y.base={};Y.since=p.ver;return syPush().then(function(){toast("This register's data is now saved online");});}
+    var mine=(S.orders||[]).length>0||S.staff.some(function(x){return !x.sys;});
+    if(!mine)return syUseOnline(p);
+    syLink=p;syAsk();
+  }).then(function(){if(Y.base){Y.last=Date.now();Y.err="";}},function(e){syFail(e);})
+    .then(function(){ySave();syBusy=false;syDraw();});
+}
+function syAsk(){
+  var p=syLink,n=p.rows.filter(function(r){return r.k.indexOf("o:")===0&&r.d;}).length;
+  $("dlg").innerHTML='<h2>This shop already has data online</h2><p class="note">Online: '+n+' sales, plus its menu, flavours, staff and settings. This device has its own data too.</p>'+
+    '<div class="row"><button class="btn dark" data-sy="useonline">Use the online data on this device</button></div><p class="note">Recommended for a second device. This device\'s own data is kept in a backup copy, not uploaded.</p>'+
+    '<div class="row"><button class="btn" data-sy="usemine">Add this device\'s data to it</button></div><p class="note">This device\'s sales are added, and its menu, flavours, staff and settings replace the online ones.</p>'+
+    '<div class="row"><button class="btn" data-sy="linkcancel">Decide later</button></div>';
+  openDlg();
+}
+function syUseOnline(p){
+  try{localStorage.setItem(KEY+"_before_sync",JSON.stringify(S));}catch(e){}
+  var keep={cart:[],cartV:[],curStaff:S.curStaff};
+  S={orders:[],seq:1};
+  Y.base={};
+  p.rows.forEach(function(r){if(r.d!==null){applyRow(r.k,r.d);Y.base[r.k]=hsh(r.d);}});
+  if(!S.menu||!S.settings){var d=defaults();S.menu=S.menu||d.menu;S.settings=S.settings||d.settings;S.catColors=S.catColors||d.catColors;S.menuVer=S.menuVer||MENU_VER;}
+  S.staff=S.staff||[];S.cart=keep.cart;S.cartV=keep.cartV;S.curStaff=keep.curStaff;
+  Y.since=p.ver;ySave();
+  syRefresh();toast("Now using the shop's online data");
+  return syPush();
+}
+function syDraw(){
+  var b=$("syncBox");if(b)b.innerHTML=syHtml();
+  var c=$("syncChip");
+  if(c){c.hidden=!syOn()||!Y.base;c.textContent=Y.err?"⚠ Sync":Y.off?"Offline":"✓ Synced";c.title=Y.last?"Last synced "+timeStr(Y.last):"";}
+}
+function syHtml(){
+  var h='<h3>Online sync</h3>';
+  if(!syHere())return h+'<p class="note">Online sync works on the shop\'s web address (broknmilk.kylekhan.com), not inside this link.</p>';
+  if(!Y.token){
+    if(syStatus&&syStatus.needsSetup)return h+'<p class="note">First-time setup: make the main login. You\'ll need the setup code saved in Cloudflare.</p>'+
+      '<label class="f">Email<input id="syEmail" type="email" autocomplete="username"></label><label class="f">Password (8 or more characters)<input id="syPw" type="password" autocomplete="new-password"></label>'+
+      '<label class="f">Setup code<input id="syCode" autocomplete="off"></label><div class="row"><button class="btn dark" data-sy="setup">Create login and sync</button></div>';
+    return h+'<p class="note">Sign in to keep this register\'s data saved online and see it from another device. It keeps working without internet and catches up when it\'s back.</p>'+
+      (Y.err?'<p class="note" style="color:var(--bad)">'+esc(Y.err)+'</p>':'')+
+      '<label class="f">Email<input id="syEmail" type="email" autocomplete="username"></label><label class="f">Password<input id="syPw" type="password" autocomplete="current-password"></label>'+
+      '<div class="row"><button class="btn dark" data-sy="login">Sign in</button></div>';
+  }
+  h+='<p class="note">Signed in as <b>'+esc(Y.email)+'</b>. '+(!Y.base?'Not linked yet.':Y.off?'No internet right now: changes are saved here and will sync when it\'s back.':Y.last?'Last synced '+timeStr(Y.last)+'.':'')+'</p>'+
+    (Y.err?'<p class="note" style="color:var(--bad)">'+esc(Y.err)+'</p>':'')+
+    '<div class="row">'+(!Y.base?'<button class="btn dark" data-sy="link">Link this device</button>':'<button class="btn dark" data-sy="now">Sync now</button>')+'<button class="btn" data-sy="pw">Change password</button><button class="btn" data-sy="logout">Sign out of sync</button></div>';
+  if(Y.boss){
+    h+='<h3>Online logins</h3><p class="note">Only your main login sees this. Each login here can open this shop\'s data.</p>';
+    if(syUsers)h+='<div class="list">'+syUsers.map(function(u){return '<div><div class="grow"><b>'+esc(u.email)+'</b><small>'+(u.shops.indexOf("*")>=0?"All shops":esc(u.shops.join(", ")))+'</small></div>'+(u.email===Y.email?'<small>You</small>':'<button class="btn danger" data-syrm="'+esc(u.email)+'">Remove</button>')+'</div>';}).join("")+'</div>';
+    else h+='<div class="row"><button class="btn" data-sy="users">Show logins</button></div>';
+    h+='<label class="f">New login email<input id="syNewEmail" type="email" autocomplete="off"></label><label class="f">Their password (8 or more characters)<input id="syNewPw" autocomplete="off"></label>'+
+      '<div class="row"><button class="btn" data-sy="adduser">Add login for this shop</button></div>';
+  }
+  return h;
+}
+function syVal(id){var e=$(id);return e?e.value:"";}
+function syDone(j){Y.token=j.token;Y.email=j.email;Y.boss=(j.shops||[]).indexOf("*")>=0;Y.base=null;Y.err="";ySave();syDraw();syncNow();}
+function syLoadUsers(){api("GET","users").then(function(j){syUsers=j.users;syDraw();},function(e){toast(e.message);});}
+document.addEventListener("click",function(e){
+  var t=e.target.closest("button");if(!t)return;
+  if(t.dataset.syrm){var em=t.dataset.syrm;ask("Remove "+em+"?","They won't be able to open the shop's data online any more.","Remove",function(){closeDlg();api("DELETE","users?email="+encodeURIComponent(em)).then(syLoadUsers,function(x){toast(x.message);});});return;}
+  var a=t.dataset.sy;if(!a)return;
+  var dev=navigator.userAgent.slice(0,80);
+  if(a==="login")api("POST","login",{email:syVal("syEmail"),password:syVal("syPw"),device:dev}).then(syDone,function(x){toast(x.message);});
+  else if(a==="setup")api("POST","setup",{email:syVal("syEmail"),password:syVal("syPw"),code:syVal("syCode"),device:dev}).then(syDone,function(x){toast(x.message);});
+  else if(a==="now"||a==="link"){syLink=null;syncNow().then(function(){if(!Y.err&&!Y.off&&Y.base)toast("Synced");});}
+  else if(a==="logout")ask("Sign out of online sync?","This device keeps its data and works as before, but stops syncing.","Sign out",function(){closeDlg();api("POST","logout").catch(function(){});Y={};ySave();syUsers=null;syDraw();});
+  else if(a==="users")syLoadUsers();
+  else if(a==="adduser")api("POST","users",{email:syVal("syNewEmail"),password:syVal("syNewPw")}).then(function(){toast("Login added");syLoadUsers();},function(x){toast(x.message);});
+  else if(a==="pw"){$("dlg").innerHTML='<h2>Change online password</h2><label class="f">Current password<input id="syOld" type="password"></label><label class="f">New password (8 or more)<input id="syNew" type="password"></label><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn dark" data-sy="pwsave">Save</button></div>';openDlg();}
+  else if(a==="pwsave")api("POST","password",{old:syVal("syOld"),password:syVal("syNew")}).then(function(){closeDlg();toast("Password changed");},function(x){toast(x.message);});
+  else if(a==="useonline"){var p=syLink;syLink=null;closeDlg();syBusy=true;syUseOnline(p).catch(syFail).then(function(){Y.last=Date.now();ySave();syBusy=false;syDraw();});}
+  else if(a==="usemine"){var q=syLink;syLink=null;closeDlg();Y.base={};Y.since=0;ySave();syncNow();}
+  else if(a==="linkcancel"){closeDlg();}
+});
+/* Header chip shows the sync state at a glance. */
+(function(){var h=document.querySelector("header"),w=$("who");if(!h)return;var c=document.createElement("span");c.id="syncChip";c.className="syncchip";c.hidden=true;h.insertBefore(c,w);})();
+window.addEventListener("online",function(){syncSoon(500);});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)syncSoon(300);});
+setInterval(function(){if(!document.hidden)syncNow();},20000);
+if(syHere()&&!Y.token)api("GET","status").then(function(j){syStatus=j;syDraw();},function(){});
 load();save();
 $("shop").textContent=S.settings.shop;
 renderRegister();
