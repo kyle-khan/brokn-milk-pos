@@ -34,6 +34,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .cats{display:flex;gap:8px;padding:12px 14px 4px;overflow-x:auto;flex:none}
 .cats button{padding:11px 18px;border-radius:999px;background:var(--chip);font-weight:600;white-space:nowrap;min-height:46px}
 .cats button.on{background:var(--brand);color:#fff}
+.catgap{flex:1}
+.cats .flavbtn{background:#fff;border:2px solid var(--brand);color:var(--brand)}
 .grid{flex:1;overflow-y:auto;padding:10px 14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;align-content:start;grid-auto-rows:max-content}
 .item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:92px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .item:active{transform:scale(.97);background:#faf7f2}
@@ -136,6 +138,14 @@ label.c input{width:24px;height:24px}
 .mods{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .mods button{padding:14px 10px;border-radius:12px;background:var(--chip);font-weight:600;min-height:54px}
 .mods button.on{background:var(--brand);color:#fff}
+.mods button.out{opacity:.45;text-decoration:line-through}.mods button small{display:block;font-size:12px}
+.mods.cones{grid-template-columns:1fr 1fr 1fr}
+.mods button small{font-weight:700;color:#1d7a4f}.mods button.on small{color:#cfe}.mods button small.none{color:var(--bad)}
+.flv{margin:10px 0}.fl{display:flex;gap:8px;align-items:center;margin:6px 0}
+.fl .fin{flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:#fff}
+.fl .fname{flex:1;text-align:left;padding:12px 14px;border-radius:10px;background:var(--chip);font-weight:700;font-size:17px}
+.fl.out .fname{opacity:.45;text-decoration:line-through}.fl .fname small{font-weight:600;text-decoration:none}
+.fl .btn{min-height:46px;padding:10px 14px}.fl .fx{color:var(--bad)}.fl.ask{background:#fff3f0;border-radius:10px;padding:6px 8px}.fl.ask span{flex:1}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:12px 18px;border-radius:12px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 /* payment buttons, staff, past sale */
@@ -259,7 +269,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4 (last 4 digits only, typed by staff), voidBy, voidTs,
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], waffles}, (last 4 digits only, typed by staff), voidBy, voidTs,
    kind ("refund-cancelled" records) and refAmt; staff.sys (Administrative account). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
@@ -341,7 +351,8 @@ function renderRegister(){
   var cs=cats();
   if(curCat!=="All"&&cs.indexOf(curCat)<0)curCat=cs[0]||"All";
   var cc=S.catColors||{};
-  $("cats").innerHTML=cs.concat(["All"]).map(function(c){var k=cc[c]&&/^#[0-9a-f]{3,8}$/i.test(cc[c])?' style="background:'+cc[c]+';color:#fff"':'';return '<button data-cat="'+esc(c)+'" class="'+(c===curCat?"on":"")+'"'+k+'>'+esc(c)+'</button>';}).join("");
+  $("cats").innerHTML=cs.concat(["All"]).map(function(c){var k=cc[c]&&/^#[0-9a-f]{3,8}$/i.test(cc[c])?' style="background:'+cc[c]+';color:#fff"':'';return '<button data-cat="'+esc(c)+'" class="'+(c===curCat?"on":"")+'"'+k+'>'+esc(c)+'</button>';}).join("")+
+    (S.menu.some(isScoop)?'<span class="catgap"></span><button class="flavbtn" data-act="flavours">Flavour editor</button>':'');
   var items=S.menu.filter(function(i){return curCat==="All"||i.cat===curCat;});
   var hex=/^#[0-9a-f]{3,8}$/i;
   $("grid").innerHTML='<button class="item open" data-act="openitem"><b>Open item</b><span>Type a price</span></button>'+
@@ -392,6 +403,108 @@ function drawMods(){
     i.mods.map(function(x,ix){return '<button data-mod="'+ix+'" class="'+(pick.on[ix]?"on":"")+'">'+esc(x.name)+(x.price?' +'+money(x.price):'')+'</button>';}).join("")+
     '</div><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="addpick">Add</button></div>';
 }
+/* ---------- ice cream: flavour, then cone, then shots/sprinkles (Kyle, Dec 11) ----------
+   An item is ice cream when one of its add-ons is the waffle (Kiddie, Double Kiddie, Single, Double). No menu change
+   needed. Saved line add-ons: the flavour(s) at $0, then "Cup", "Sugar cone" (both $0) or "Waffle cone" (the waffle's price),
+   then any shots or sprinkles. */
+function isScoop(i){return !!(i&&i.mods&&i.mods.some(function(x){return /waffle/i.test(x.name);}));}
+/* Waffle cones made today (S.flavours.waffles, asked with the flavours) minus waffle cones sold today and in the current order. */
+function wafflesLeft(){var f=S.flavours;if(!f||f.day!==dayKey(Date.now())||typeof f.waffles!=="number")return null;
+  var t=dayKey(Date.now()),n=f.waffles;function cnt(ls){ls.forEach(function(l){if(l.mods.some(function(x){return (x.name||x)==="Waffle cone";}))n-=l.qty;});}
+  S.orders.forEach(function(o){if(!o.v&&dayKey(o.ts)===t)cnt(o.lines);});cnt(S.cart);return n;}
+function todayFlavours(){var f=S.flavours;return f&&f.day===dayKey(Date.now())?f.list:[];}
+function openScoop(item){
+  var fl=todayFlavours();
+  pick={item:item,scoop:true,step:fl.length?1:2,fl:{},cone:null,on:{}};drawScoop();openDlg();
+}
+function drawScoop(){
+  var i=pick.item,w=i.mods.filter(function(x){return /waffle/i.test(x.name);})[0],extras=i.mods.map(function(x,ix){return {x:x,ix:ix};}).filter(function(o){return !/waffle/i.test(o.x.name);});
+  var hasFl=todayFlavours().length>0,steps=hasFl?3:2,n=hasFl?pick.step:pick.step-1;
+  var head='<h2>'+esc(i.name)+'</h2><div class="note">Step '+n+' of '+steps+'</div>',body="",nav="";
+  if(pick.step===1){
+    body='<h3>Flavour</h3><div class="mods">'+todayFlavours().map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-sfl="'+ix+'" class="'+(pick.fl[ix]?"on":"")+'">'+esc(f.name)+'</button>';}).join("")+'</div>';
+    nav='<button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="snext">Next: cone</button>';
+  }else if(pick.step===2){
+    var cones=[{k:"cup",n:"Cup",p:0},{k:"sugar",n:"Sugar cone",p:0},{k:"waffle",n:"Waffle cone",p:w?w.price:0}];
+    body='<h3>Cone</h3><div class="mods cones">'+cones.map(function(c){var wl=c.k==="waffle"?wafflesLeft():null;return '<button data-scone="'+c.k+'" class="'+(pick.cone===c.k?"on":"")+'">'+c.n+(c.p?' +'+money(c.p):'')+(wl!=null?'<small class="'+(wl<=0?'none':'')+'">'+(wl>0?wl+' left':'None left')+'</small>':'')+'</button>';}).join("")+'</div>';
+    nav='<button class="btn" data-act="close">Cancel</button>'+(hasFl?'<button class="btn" data-act="sback">Back</button>':'')+'<button class="btn primary" data-act="snext">Next: extras</button>';
+  }else{
+    body='<h3>Shots and sprinkles</h3><div class="mods">'+extras.map(function(o){return '<button data-smod="'+o.ix+'" class="'+(pick.on[o.ix]?"on":"")+'">'+esc(o.x.name)+(o.x.price?' +'+money(o.x.price):'')+'</button>';}).join("")+'</div>';
+    nav='<button class="btn" data-act="close">Cancel</button><button class="btn" data-act="sback">Back</button><button class="btn primary" data-act="sadd">Add</button>';
+  }
+  $("dlg").innerHTML=head+body+'<div class="row">'+nav+'</div>';
+}
+function scoopNext(){
+  if(pick.step===1&&!Object.keys(pick.fl).some(function(k){return pick.fl[k];})){toast("Pick a flavour.");return;}
+  if(pick.step===2&&!pick.cone){toast("Pick a cone.");return;}
+  pick.step++;drawScoop();
+}
+function scoopAdd(){
+  var i=pick.item,fl=todayFlavours(),w=i.mods.filter(function(x){return /waffle/i.test(x.name);})[0],ms=[];
+  fl.forEach(function(f,ix){if(pick.fl[ix])ms.push({name:f.name,price:0});});
+  ms.push(pick.cone==="waffle"?{name:"Waffle cone",price:w?w.price:0}:{name:pick.cone==="sugar"?"Sugar cone":"Cup",price:0});
+  i.mods.forEach(function(x,ix){if(pick.on[ix]&&!/waffle/i.test(x.name))ms.push({name:x.name,price:x.price});});
+  closeDlg();addLine(i,ms);
+}
+/* ---------- flavours of the day (Kyle, Dec 11) ----------
+   S.flavours = {day:"YYYY-MM-DD", list:[{name, out}]}. The first time someone signs in on a new day the register asks
+   "What are the flavours today?". The Flavour editor (top right of the register) adds, renames, removes, 86s
+   (out: true, greyed out) and resets them. */
+var fe=null;
+function maybeAskFlavours(){
+  if(!me()||!S.menu.some(isScoop)||$("ov").classList.contains("on"))return;
+  if(S.flavours&&S.flavours.day===dayKey(Date.now()))return;
+  openFlavours(true);
+}
+function openFlavours(setup){
+  var cur=todayFlavours();
+  fe={waffles:!setup&&S.flavours&&S.flavours.day===dayKey(Date.now())&&typeof S.flavours.waffles==="number"?String(S.flavours.waffles):"",setup:setup,set:setup?[]:m(cur),drafts:setup?["",""]:[""],focus:setup?0:null,edit:null,rm:null,reset:false};
+  drawFlavours();openDlg();
+}
+function drawFlavours(){
+  var y=S.flavours&&S.flavours.day!==dayKey(Date.now())?S.flavours.list:[];
+  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour editor')+'</h2><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, 86 when it runs out, X to remove.')+'</div><div class="flv">';
+  fe.set.forEach(function(f,ix){
+    if(fe.edit===ix){h+='<div class="fl"><input class="fin" data-fedit="'+ix+'" value="'+esc(f.name)+'" autocomplete="off"><button class="btn" data-act="feok">OK</button></div>';return;}
+    if(fe.rm===ix){h+='<div class="fl ask"><span>Remove <b>'+esc(f.name)+'</b>?</span><button class="btn" data-act="fermno">Keep</button><button class="btn danger" data-act="fermyes">Remove</button></div>';return;}
+    h+='<div class="fl'+(f.out?' out':'')+'"><button class="fname" data-fname="'+ix+'">'+esc(f.name)+(f.out?' <small>All out</small>':'')+'</button>'+
+      (fe.setup?'':'<button class="btn f86" data-f86="'+ix+'">'+(f.out?'Back in':'86')+'</button>')+'<button class="btn fx" data-frm="'+ix+'" aria-label="Remove">✕</button></div>';
+  });
+  fe.drafts.forEach(function(d,ix){h+='<div class="fl"><input class="fin" data-fdraft="'+ix+'" value="'+esc(d)+'" placeholder="'+(fe.set.length+ix===0?'e.g. Chocolate':'Next flavour')+'" autocomplete="off"></div>';});
+  h+='</div><label class="f">How many waffle cones did you make today?<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>'+
+    (!fe.setup&&wafflesLeft()!=null?'<div class="note">'+Math.max(0,wafflesLeft())+' waffle cones left right now.</div>':'');
+  if(fe.reset)h+='<div class="fl ask"><span>Clear every flavour for today?</span><button class="btn" data-act="feresetno">Cancel</button><button class="btn danger" data-act="feresetyes">Reset all</button></div>';
+  h+='<div class="row">'+(fe.setup&&y.length&&!fe.set.length?'<button class="btn" data-act="feyday">Use yesterday\'s</button>':'')+
+    (!fe.setup&&fe.set.length&&!fe.reset?'<button class="btn danger" data-act="fereset">Reset all flavours</button>':'')+
+    '<span style="flex:1"></span>'+(fe.setup?'<button class="btn" data-act="feskip">Not now</button>':'')+'<button class="btn primary" data-act="fedone">Done</button></div>';
+  $("dlg").innerHTML=h;
+  if(fe.focus!=null){var el=document.querySelector('[data-fdraft="'+fe.focus+'"]');if(el){el.focus();var L=el.value.length;try{el.setSelectionRange(L,L);}catch(e){}}}
+  if(fe.edit!=null){var ed=document.querySelector('[data-fedit="'+fe.edit+'"]');if(ed)ed.focus();}
+}
+function feCommit(keep){
+  /* Move typed boxes (except the one being typed in) into the set list, and keep one empty box at the end. */
+  var nd=[],nf=null;
+  fe.drafts.forEach(function(d,ix){var t=d.trim();
+    if(ix===keep){nf=nd.length;nd.push(d);}
+    else if(t){if(!fe.set.some(function(f){return f.name.toLowerCase()===t.toLowerCase();}))fe.set.push({name:t,out:false});}
+  });
+  if(!nd.length||nd[nd.length-1].trim())nd.push("");
+  fe.drafts=nd;fe.focus=nf;
+}
+function feInput(ix,val){
+  fe.drafts[ix]=val;
+  var others=fe.drafts.some(function(d,j){return j!==ix&&d.trim();}),last=ix===fe.drafts.length-1;
+  if(val.trim()&&(others||last)){feCommit(ix);drawFlavours();}
+}
+function feEditSave(){var el=document.querySelector("[data-fedit]");if(el){var t=el.value.trim();if(t)fe.set[fe.edit].name=t;}fe.edit=null;}
+function feDone(){
+  if(fe.edit!=null)feEditSave();
+  feCommit(-1);
+  if(fe.setup&&!fe.set.length){toast("Type at least one flavour, or tap Not now.");drawFlavours();return;}
+  var wv=String(fe.waffles).trim(),wn=wv===""?null:parseInt(wv,10);
+  if(wv!==""&&!(wn>=0&&wn<1000)){toast("Type the waffle cones as a number.");drawFlavours();return;}
+  S.flavours={day:dayKey(Date.now()),list:fe.set};if(wn!=null)S.flavours.waffles=wn;save();fe=null;closeDlg();toast("Flavours saved");
+}
 function openItem(){
   $("dlg").innerHTML='<h2>Open item</h2><div class="note">For anything not on the menu.</div>'+
     '<label class="f">Price<input id="oPrice" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>'+
@@ -407,7 +520,7 @@ function addOpen(){
   closeDlg();addLine(it,[]);
 }
 function openDlg(){$("ov").classList.add("on");}
-function closeDlg(){$("ov").classList.remove("on");pick=null;confirmFn=null;detailKey=null;}
+function closeDlg(){$("ov").classList.remove("on");pick=null;fe=null;confirmFn=null;detailKey=null;}
 var confirmFn=null;
 function ask(title,text,yes,fn){
   confirmFn=fn;
@@ -698,7 +811,7 @@ function pinKey(k){
   var sel=S.staff.filter(function(x){return x.id===lockSel;})[0];if(!sel)return;
   if(k==="back")lockPin=lockPin.slice(0,-1);
   else if(k==="ok"){
-    if(pinHash(lockPin)===sel.pinH){S.curStaff=sel.id;lockSel=null;lockPin="";save();renderLock();show("register");toast("Signed in as "+sel.name);return;}
+    if(pinHash(lockPin)===sel.pinH){S.curStaff=sel.id;lockSel=null;lockPin="";save();renderLock();show("register");toast("Signed in as "+sel.name);maybeAskFlavours();return;}
     lockPin="";toast("Wrong PIN. Try again.");
   }
   else if(lockPin.length<6){lockPin+=k;
@@ -710,7 +823,7 @@ function firstStaff(){
   var n=$("nsName").value.trim(),p=$("nsPin").value.trim();
   if(!n){toast("Type a name.");return;}
   if(!goodPin(p)){toast("PIN must be 4 to 6 numbers.");return;}
-  var x={id:uid(),name:n,pinH:pinHash(p),admin:true};S.staff.push(x);S.curStaff=x.id;save();renderLock();show("register");
+  var x={id:uid(),name:n,pinH:pinHash(p),admin:true};S.staff.push(x);S.curStaff=x.id;save();renderLock();show("register");maybeAskFlavours();
 }
 var staffEdit=null;
 /* Administrative account (Kyle, Dec 11): staff.sys = true. All permissions like an owner, listed small at the bottom of
@@ -752,9 +865,15 @@ document.addEventListener("click",function(e){
   var d=t.dataset;
   if(d.tab){show(d.tab);return;}
   if(d.cat!=null){curCat=d.cat;renderRegister();return;}
-  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
+  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(isScoop(it))openScoop(it);else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
   if(d.inc!=null){S.cart[+d.inc].qty++;save();renderCart();return;}
   if(d.dec!=null){var l=S.cart[+d.dec];l.qty--;if(l.qty<=0)S.cart.splice(+d.dec,1);save();renderCart();return;}
+  if(d.sfl!=null&&pick){pick.fl[d.sfl]=!pick.fl[d.sfl];drawScoop();return;}
+  if(d.scone&&pick){pick.cone=d.scone;drawScoop();return;}
+  if(d.smod!=null&&pick){pick.on[d.smod]=!pick.on[d.smod];drawScoop();return;}
+  if(fe&&d.fname!=null){if(fe.edit!=null)feEditSave();fe.edit=+d.fname;fe.rm=null;fe.focus=null;drawFlavours();return;}
+  if(fe&&d.frm!=null){fe.rm=+d.frm;fe.edit=null;fe.focus=null;drawFlavours();return;}
+  if(fe&&d.f86!=null){var f8=fe.set[+d.f86];f8.out=!f8.out;fe.focus=null;drawFlavours();return;}
   if(d.mod!=null&&pick){pick.on[d.mod]=!pick.on[d.mod];drawMods();return;}
   if(d.edit){openEdit(d.edit);return;}
   if(d.pay){finish(d.pay);return;}
@@ -773,6 +892,19 @@ document.addEventListener("click",function(e){
     ask("Remove "+rs.name+"?","They won't be able to sign in. Their past sales keep their name.","Remove",function(){S.staff=S.staff.filter(function(y){return y.id!==rs.id;});if(S.curStaff===rs.id)S.curStaff=null;save();renderLock();renderSettings();});return;}
   switch(d.act){
     case "close":closeDlg();break;
+    case "snext":scoopNext();break;
+    case "sback":pick.step--;if(pick.step===1&&!todayFlavours().length)pick.step=2;drawScoop();break;
+    case "sadd":scoopAdd();break;
+    case "flavours":openFlavours(false);break;
+    case "feok":feEditSave();drawFlavours();break;
+    case "fermno":fe.rm=null;drawFlavours();break;
+    case "fermyes":fe.set.splice(fe.rm,1);fe.rm=null;drawFlavours();break;
+    case "fereset":fe.reset=true;fe.focus=null;drawFlavours();break;
+    case "feresetno":fe.reset=false;drawFlavours();break;
+    case "feresetyes":fe.set=[];fe.drafts=["",""];fe.reset=false;fe.focus=0;drawFlavours();break;
+    case "feyday":fe.set=S.flavours.list.map(function(f){return {name:f.name,out:false};});feCommit(-1);drawFlavours();break;
+    case "feskip":fe=null;closeDlg();break;
+    case "fedone":feDone();break;
     case "pincancel":var bk=pinBack;pinFn=null;if(bk&&findOrder(bk))openDetail(bk);else closeDlg();break;
     case "yes":var f=confirmFn;closeDlg();if(f)f();break;
     case "addpick":if(pick){var p=pick;var ms=p.item.mods.filter(function(x,ix){return p.on[ix];}).map(function(x){return {name:x.name,price:x.price};});closeDlg();addLine(p.item,ms);}break;
@@ -825,10 +957,15 @@ document.addEventListener("click",function(e){
   }
 });
 
+document.addEventListener("input",function(e){var t=e.target;if(fe&&t.id==="feWaf"){fe.waffles=t.value;return;}if(fe&&t.dataset&&t.dataset.fdraft!=null)feInput(+t.dataset.fdraft,t.value);});
+document.addEventListener("keydown",function(e){var t=e.target;if(!fe||e.key!=="Enter"||!t.dataset)return;
+  if(t.dataset.fdraft!=null){e.preventDefault();if(t.value.trim()){feCommit(-1);fe.focus=fe.drafts.length-1;drawFlavours();}}
+  else if(t.dataset.fedit!=null){e.preventDefault();feEditSave();drawFlavours();}});
 load();save();
 $("shop").textContent=S.settings.shop;
 renderRegister();
 renderLock();
+maybeAskFlavours();
 if(menuUpdated)toast("Menu updated");
 /* Offline copy when hosted on its own site (not inside the Claude link). */
 try{if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!window.claude&&window.top===window)navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}
