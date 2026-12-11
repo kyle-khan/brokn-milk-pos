@@ -61,7 +61,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .sum .total{color:var(--ink);font-size:24px;font-weight:800;padding-top:4px;align-items:baseline}
 .sum .total span:first-child{font-size:16px;font-weight:700}
 .sum .punch{display:block;color:var(--ink);border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}
-.sum .punch>b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.sum .save{font-size:15px;color:var(--ok)!important;font-weight:600}
 .sum .punch div{display:flex;justify-content:space-between;align-items:baseline;color:var(--ink);font-size:28px;font-weight:800;padding:0}
 .sum .punch div span:first-child{font-size:16px;font-weight:700}
 .hint{font-size:13px;color:var(--muted);padding:0 14px 6px}
@@ -171,7 +171,7 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
       <h2><span>Current order <span id="orderNo"></span></span><button class="clr" data-act="clear">Clear</button></h2>
       <div class="lines" id="lines"></div>
       <div class="sum" id="sum"></div>
-      <div class="hint">Say the Total. For card, punch the Credit or Debit amount into the card machine (it adds its fee). Then tap how they paid. This screen takes no payments.</div>
+      <div class="hint">Quote the Total. Punch the Punch In Terminal amount into the card machine; it adds its own fee. Then tap how they paid. This screen takes no payments.</div>
       <div class="pay" id="payBtns">
         <button class="p-debit" data-pay="debit">Debit</button>
         <button class="p-credit" data-pay="credit">Credit</button>
@@ -253,17 +253,12 @@ function migrate(){
   if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
 }
 function taxOn(){return S.settings.taxOn===true;}
-/* Card machine fees (Kyle, Dec 11): the shop's card machine adds its own fee on top of what is keyed in.
-   punchIn() backs the fee out so that keyed amount + machine fee = the total the customer was told.
-   Display maths only: nothing here talks to the card machine. */
+/* Card machine fees (Kyle, Dec 11): staff punch the menu total into the shop's card machine, and the machine
+   adds its own fee on top (credit 2.49% + 10c, debit 0.06% + 10c). The register quotes the customer the highest
+   price (credit), and shows debit and cash as savings. Display maths only: nothing here talks to the card machine. */
 function fee(kind){var f=(S.settings.fees||{})[kind]||{pct:0,fixed:0};return {pct:Number(f.pct)||0,fixed:Math.round(Number(f.fixed)||0)};}
-function withFee(p,kind){var f=fee(kind);return p+Math.round(p*f.pct/100)+f.fixed;}
-function punchIn(total,kind){
-  var f=fee(kind);if(total<=f.fixed)return total;
-  var g=Math.round((total-f.fixed)/(1+f.pct/100)),best=g,bd=1e9;
-  for(var p=g-2;p<=g+2;p++){var d=withFee(p,kind)-total;var sc=Math.abs(d)*2+(d>0?1:0);if(sc<bd){bd=sc;best=p;}}
-  return best;
-}
+function feeOn(p,kind){return p>0?Math.round(p*fee(kind).pct/100)+fee(kind).fixed:0;}
+function withFee(p,kind){return p+feeOn(p,kind);}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
 function isAdmin(){var m=me();return !!(m&&m.admin);}
 function owners(){return S.staff.filter(function(x){return x.admin;});}
@@ -322,8 +317,11 @@ function renderCart(){
   var c=calc(S.cart);
   $("sum").innerHTML=(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
     '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>':'')+
-      '<div class="total"><span>Total:</span><span>'+money(c.total)+'</span></div>'+
-    '<div class="punch"><b>Punch In Terminal</b><div><span>Credit</span><span>'+money(S.cart.length?punchIn(c.total,"credit"):0)+'</span></div><div><span>Debit</span><span>'+money(S.cart.length?punchIn(c.total,"debit"):0)+'</span></div></div>';
+      (function(){var cr=withFee(c.total,"credit"),db=withFee(c.total,"debit");
+      return '<div class="total"><span>Total:</span><span>'+money(cr)+'</span></div>'+
+      '<div class="save"><span>Debit '+money(db)+'</span><span>'+(cr>db?'saves '+money(cr-db):'')+'</span></div>'+
+      '<div class="save"><span>Cash '+money(c.total)+'</span><span>'+(cr>c.total?'saves '+money(cr-c.total):'')+'</span></div>';})()+
+    '<div class="punch"><div><span>Punch In Terminal</span><span>'+money(c.total)+'</span></div></div>';
   [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length;});
 }
 function addLine(item,mods){
@@ -373,6 +371,7 @@ function finish(pay){
   if(!S.cart.length||!PAY[pay])return;
   var c=calc(S.cart),who=me(),o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){return {name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};}),sub:c.sub,tax:c.tax,total:c.total,v:false,
     pay:pay,staff:who?who.name:"",staffId:who?who.id:null};
+  o.fee=(pay==="credit"||pay==="debit")?feeOn(c.total,pay):0;o.paid=o.total+o.fee;
   if(pastTs)o.manual=true;
   S.orders.push(o);
   toast("Sale #"+S.seq+" saved · "+PAY[pay]+" · "+money(c.total)+(pastTs?" · "+longDate(pastTs):""));
@@ -415,7 +414,8 @@ function openDetail(k){
   $("dlg").innerHTML='<h2>Sale #'+o.no+'</h2><div class="note">'+esc(longDate(o.ts))+(o.staff?" · "+esc(o.staff):"")+(o.manual?" · entered later":"")+'</div>'+
     '<div class="list" style="margin:12px 0">'+o.lines.map(function(l){return '<div><div class="grow">'+l.qty+'× '+esc(l.name)+(l.mods.length?'<small>'+esc(l.mods.join(", "))+'</small>':'')+'</div><span class="num">'+money(l.unit*l.qty)+'</span></div>';}).join("")+
     (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
-    '<div><div class="grow"><b>Total</b></div><span class="num">'+money(o.total)+'</span></div></div>'+
+    '<div><div class="grow"><b>Total punched in</b></div><span class="num">'+money(o.total)+'</span></div>'+
+    (o.fee?'<div><div class="grow">Card machine fee ('+esc(PAY[o.pay])+')<small>Customer paid '+money(o.paid)+'</small></div><span class="num">'+money(o.fee)+'</span></div>':'')+'</div>'+
     (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
     '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
   openDlg();
@@ -522,7 +522,7 @@ function renderSettings(){
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
     '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
     '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label>'+
-    '<h3>Card machine fees</h3><p class="note">The card machine adds these on top of what is punched in. The register shows the amount to punch in so the customer pays the total.</p>'+
+    '<h3>Card machine fees</h3><p class="note">The card machine adds these on top of what is punched in. The register quotes the credit price as the Total and shows debit and cash as savings.</p>'+
     '<label class="f">Credit fee (%)<input id="sCrPct" inputmode="decimal" value="'+esc(fee("credit").pct)+'"></label>'+
     '<label class="f">Credit flat fee (cents)<input id="sCrFix" inputmode="numeric" value="'+esc(fee("credit").fixed)+'"></label>'+
     '<label class="f">Debit fee (%)<input id="sDbPct" inputmode="decimal" value="'+esc(fee("debit").pct)+'"></label>'+
@@ -649,7 +649,7 @@ document.addEventListener("click",function(e){
   if(d.pay){finish(d.pay);return;}
   if(d.detail){openDetail(d.detail);return;}
   if((d.repay||d.act==="togglevoid"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
-  if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
+  if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;o.fee=(o.pay==="credit"||o.pay==="debit")?feeOn(o.total,o.pay):0;o.paid=o.total+o.fee;save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
   if(d.day){viewDay=shiftDay(viewDay,+d.day);renderToday();return;}
   if(d.signin){lockSel=d.signin;lockPin="";renderLock();return;}
   if(d.pin){pinKey(d.pin);return;}
