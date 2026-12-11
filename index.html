@@ -99,9 +99,26 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .list .grow{flex:1;min-width:0}
 .list small{color:var(--muted);display:block}
 .void{opacity:.5;text-decoration:line-through}
-.num.big{font-size:20px;text-align:right}
-.num.big small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
-.btn.tipq{background:#fde7b0;color:#6b4a00}
+.txns{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.txn{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border-bottom:1px solid var(--line);background:#fff;color:var(--ink)}
+.txn:last-child{border-bottom:0}
+.txn .grow{display:block;flex:1;min-width:0}
+.txn .ico{flex:none;width:42px;height:42px;border-radius:50%;background:#e3f3e8;color:#2e9b57;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700}
+.txn .ico.x{background:#eee;color:#777}
+.txn .amt{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.txn .incl{font-size:13px;color:var(--muted);font-weight:600}
+.txn .l2{display:block;font-size:16px;color:#555;margin-top:2px;font-variant-numeric:tabular-nums}
+.txn .l3{display:block;font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txn.isvoid .amt{text-decoration:line-through;color:#888}
+.badge{flex:none;font-size:13px;font-weight:800;letter-spacing:.06em;padding:7px 10px;border-radius:6px}
+.badge.ok{background:#e3f3e8;color:#2e9b57}.badge.void{background:#eee;color:#777}.badge.tip{background:#fde7b0;color:#6b4a00}
+.tcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px 14px;margin:10px 0}
+.tcard h4{margin:8px 0 6px;font-size:16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
+.tcard .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;color:#666;font-size:15px}
+.tcard .kv span:last-child{color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.tcard .kv.tot{border-top:1px solid var(--line);margin-top:4px;padding-top:10px;font-weight:800;color:var(--ink)}
+.tcard .kv.tot span:last-child{font-size:20px}
+@media (max-width:760px){.txn{gap:10px;padding:12px}.txn .ico{width:34px;height:34px;font-size:16px}.badge{font-size:11px;padding:5px 7px}.txn .l2{font-size:14px}}
 .num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 label.f{display:block;margin:10px 0;font-weight:600;font-size:14px}
 label.f input,label.f select{display:block;width:100%;margin-top:4px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:400;font-size:16px}
@@ -238,7 +255,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst. */
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4 (last 4 digits only, typed by staff). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
 function migrate(){
@@ -287,7 +304,13 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function money(c){var n=Math.round(c),s=n<0?"-":"";n=Math.abs(n);return s+"$"+Math.floor(n/100).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",")+"."+("0"+(n%100)).slice(-2);}
 function parseMoney(v){var n=parseFloat(String(v).replace(/[^0-9.\-]/g,""));return isFinite(n)?Math.round(n*100):0;}
 function dayKey(ts){var d=new Date(ts);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
-function timeStr(ts){return new Date(ts).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});}
+/* Times in 12-hour form like the card machine, "3:06 PM", whatever the tablet's language setting (Kyle, Dec 11). */
+function timeStr(ts){var d=new Date(ts),h=d.getHours(),m=d.getMinutes();return ((h%12)||12)+":"+("0"+m).slice(-2)+" "+(h<12?"AM":"PM");}
+var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+/* Sale numbers follow the sale's time (the card machine's time), not the order they were typed in, so a past sale
+   entered later slots into place (Kyle, Dec 11). Shown numbers only: the saved o.no stays as the sale's id. */
+function saleNos(){var m={};S.orders.slice().sort(function(a,b){return a.ts-b.ts||a.no-b.no;}).forEach(function(o,i){m[o.no+"_"+o.ts]=i+1;});return m;}
+function saleNo(o){return saleNos()[o.no+"_"+o.ts];}
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("on");},2200);}
 
 /* ---------- maths ---------- */
@@ -317,7 +340,7 @@ function renderRegister(){
   renderCart();
 }
 function renderCart(){
-  $("orderNo").textContent="#"+S.seq;
+  $("orderNo").textContent="#"+(S.orders.filter(function(o){return !pastTs||o.ts<=pastTs;}).length+1);
   var pb=$("pastBanner");
   if(pastTs){pb.hidden=false;pb.innerHTML='<span style="flex:1">Entering a past sale for '+esc(longDate(pastTs))+'. Tap the items, then how they paid.</span><button class="btn" data-act="cancelpast">Cancel</button>';}
   else pb.hidden=true;
@@ -374,7 +397,7 @@ function ask(title,text,yes,fn){
   openDlg();
 }
 var pastTs=null;
-function longDate(ts){return new Date(ts).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
+function longDate(ts){var d=new Date(ts);return MON[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear()+" "+timeStr(ts);}
 function finish(pay){
   if(!S.cart.length||!PAY[pay])return;
   var c=calc(S.cart),who=me(),o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){return {name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};}),sub:c.sub,tax:c.tax,total:c.total,v:false,
@@ -382,7 +405,7 @@ function finish(pay){
   if(pastTs)o.manual=true;
   setTerm(o);
   S.orders.push(o);
-  toast("Sale #"+S.seq+" saved · "+PAY[pay]+" · "+money(c.total)+(pastTs?" · "+longDate(pastTs):""));
+  toast("Sale #"+saleNo(o)+" saved · "+PAY[pay]+" · "+money(c.total)+(pastTs?" · "+longDate(pastTs):""));
   if(pastTs){pastTs=null;}
   S.seq++;S.cart=[];save();renderCart();
 }
@@ -394,7 +417,7 @@ function renderToday(){
   var today=dayKey(Date.now());
   if(!viewDay)viewDay=today;
   var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;}).sort(function(a,b){return a.ts-b.ts;});
-  var good=os.filter(function(o){return !o.v;});
+  var good=os.filter(function(o){return !o.v;}),nos=saleNos();
   var t={sub:0,tax:0,total:0,tip:0,fee:0,hst:0,paid:0},by={},sold={};
   good.forEach(function(o){var b=brk(o);t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.tip+=o.tip||0;t.fee+=b.fee;t.hst+=b.hst;t.paid+=b.paid;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
   var names=Object.keys(sold).sort(function(a,b){return sold[b]-sold[a];});
@@ -409,9 +432,13 @@ function renderToday(){
       (by.none?tile("Payment not set",money(by.none)):'')+tile("Tips",money(t.tip))+tile("Card fees",money(t.fee))+tile("HST (card machine)",money(t.hst))+tile("Customers paid",money(t.paid))+'</div>'+
     '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
-    '<h3>Sales</h3>'+(os.length?'<div class="list">'+os.slice().reverse().map(function(o){
-      return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b> '+payChip(o.pay)+'<small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small><small>'+(o.staff?esc(o.staff):"")+(o.manual?(o.staff?" · ":"")+"entered later":"")+(o.v?" · voided":"")+'</small></div><span class="num big">'+money(brk(o).paid)+'<small>'+money(o.total)+' bill'+(tipOk(o)?' · '+money(o.tip)+' tip ✓':'')+'</small></span>'+
-        (!o.v&&!tipOk(o)&&isAdmin()?'<button class="btn tipq" data-detail="'+o.no+'_'+o.ts+'">Confirm tip?</button>':'<button class="btn" data-detail="'+o.no+'_'+o.ts+'">Details</button>')+'</div>';
+    '<h3>Sales</h3>'+(os.length?'<div class="txns">'+os.slice().reverse().map(function(o){
+      var b=brk(o),need=!o.v&&!tipOk(o);
+      return '<button class="txn'+(o.v?' isvoid':'')+'" data-detail="'+o.no+'_'+o.ts+'"><span class="ico'+(o.v?' x':'')+'">'+(o.v?'✕':'✓')+'</span>'+
+        '<span class="grow"><span class="amt">'+money(b.paid)+'</span>'+(o.tip?' <span class="incl">incl. '+money(o.tip)+' tip</span>':'')+
+        '<span class="l2">'+(o.card4?'**** '+esc(o.card4):esc(PAY[o.pay]||"Payment not set"))+' · '+esc(timeStr(o.ts))+' · #'+nos[o.no+"_"+o.ts]+'</span>'+
+        '<span class="l3">'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+(o.staff?' · '+esc(o.staff):'')+(o.manual?' · entered later':'')+'</span></span>'+
+        '<span class="badge '+(o.v?'void':need?'tip':'ok')+'">'+(o.v?'VOIDED':need?'CONFIRM TIP?':'APPROVED')+'</span></button>';
     }).join("")+'</div>':'<div class="empty">No sales on this day.</div>')+
     (names.length?'<h3>Items sold</h3><div class="list">'+names.map(function(n){return '<div><div class="grow">'+esc(n)+'</div><span class="num">'+sold[n]+'</span></div>';}).join("")+'</div>':'');
 }
@@ -419,12 +446,19 @@ var detailKey=null;
 function findOrder(k){return S.orders.filter(function(o){return o.no+"_"+o.ts===k;})[0];}
 function openDetail(k){
   var o=findOrder(k);if(!o)return;detailKey=k;
-  $("dlg").innerHTML='<h2>Sale #'+o.no+'</h2><div class="note">'+esc(longDate(o.ts))+(o.staff?" · "+esc(o.staff):"")+(o.manual?" · entered later":"")+'</div>'+
-    '<div class="list" style="margin:12px 0">'+o.lines.map(function(l){return '<div><div class="grow">'+l.qty+'× '+esc(l.name)+(l.mods.length?'<small>'+esc(l.mods.join(", "))+'</small>':'')+'</div><span class="num">'+money(l.unit*l.qty)+'</span></div>';}).join("")+
-    (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
-    (function(){var b=brk(o);function ln(l,v,bold){return '<div><div class="grow">'+(bold?'<b>'+l+'</b>':l)+'</div><span class="num">'+money(v)+'</span></div>';}
-      return ln("Bill amount",b.bill)+(b.fee?ln("Card fee ("+esc(PAY[o.pay]||"")+")",b.fee)+ln("Subtotal",b.sub):'')+ln("HST (card machine)",b.hst)+ln("Tip",b.tip)+ln("Total paid",b.paid,true);})()+'</div>'+
-    (isAdmin()?'<label class="f">Tip (from the card machine or hub.cpos.com)'+(tipOk(o)?' ✓ confirmed':' · not confirmed yet')+'<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(tipOk(o)?(o.tip/100).toFixed(2):'')+'"></label><div class="row"><button class="btn" data-act="savetip">'+(tipOk(o)?'Save tip':'Confirm tip')+'</button></div>':'')+
+  var b=brk(o),need=!o.v&&!tipOk(o);
+  function kv(l,v,c){return '<div class="kv'+(c?' '+c:'')+'"><span>'+l+'</span><span>'+v+'</span></div>';}
+  $("dlg").innerHTML='<h2>Transaction Details</h2>'+
+    '<div class="tcard"><h4>Summary <span class="badge '+(o.v?'void':need?'tip':'ok')+'">'+(o.v?'VOIDED':need?'CONFIRM TIP?':'APPROVED')+'</span></h4>'+
+      kv("Sale","#"+saleNo(o))+kv("Date",esc(longDate(o.ts)))+(o.staff?kv("Staff",esc(o.staff)):'')+(o.manual?kv("Entered","Later, by hand"):'')+'</div>'+
+    '<div class="tcard"><h4>Details</h4>'+kv("Bill amount",money(b.bill))+(b.fee?kv("Freepay fee",money(b.fee))+kv("Subtotal",money(b.sub)):'')+
+      kv("Tax (HST)",money(b.hst))+kv("Tip",tipOk(o)?money(b.tip):'<i>not confirmed</i>')+kv("Total",money(b.paid),"tot")+kv("Paid by",esc(PAY[o.pay]||"Not set"))+'</div>'+
+    '<div class="tcard"><h4>Card Details</h4>'+kv("Card",o.card4?'**** '+esc(o.card4):'<i>not entered</i>')+'</div>'+
+    '<div class="tcard"><h4>Items</h4>'+o.lines.map(function(l){return kv(l.qty+'× '+esc(l.name)+(l.mods.length?'<br><small>'+esc(l.mods.join(", "))+'</small>':''),money(l.unit*l.qty));}).join("")+
+      (o.tax?kv(esc(S.settings.taxName)+" (register)",money(o.tax)):'')+'</div>'+
+    (isAdmin()&&!o.v?'<label class="f">Tip (from the card machine or hub.cpos.com)<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(tipOk(o)?(o.tip/100).toFixed(2):'')+'"></label>'+
+      '<label class="f">Card last 4 digits (optional)<input id="card4In" inputmode="numeric" maxlength="4" placeholder="1945" value="'+esc(o.card4||"")+'"></label>'+
+      '<div class="row"><button class="btn dark" data-act="savetip">'+(tipOk(o)?'Save':'Confirm tip')+'</button></div>':'')+
     (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
     '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
   openDlg();
@@ -448,9 +482,10 @@ function startPast(){
 }
 function csvCell(v){v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function buildCsv(os){
-  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip","Card fee","HST (card machine)","Total paid"]];
+  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip","Card fee","HST (card machine)","Total paid","Card"]];
+  var nos=saleNos();
   os.forEach(function(o){
-    rows.push([o.no,dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2),(brk(o).fee/100).toFixed(2),(brk(o).hst/100).toFixed(2),(brk(o).paid/100).toFixed(2)]);
+    rows.push([nos[o.no+"_"+o.ts],dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2),(brk(o).fee/100).toFixed(2),(brk(o).hst/100).toFixed(2),(brk(o).paid/100).toFixed(2),o.card4?"**** "+o.card4:""]);
   });
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n");
 }
@@ -682,7 +717,8 @@ document.addEventListener("click",function(e){
     case "savestaff":saveStaff();break;
     case "savetip":var to=findOrder(detailKey);if(to){var tv=String($("tipIn").value).replace(/[$\s]/g,""),tn=tv===""?0:parseFloat(tv);
       if(!isFinite(tn)||tn<0||tn>10000){toast("Type the tip like 1.50");break;}
-      to.tip=Math.round(tn*100);save();openDetail(detailKey);renderToday();toast("Tip confirmed: "+money(to.tip));}break;
+      var c4=String(($("card4In")||{}).value||"").replace(/\D/g,"");if(c4&&c4.length!==4){toast("Card: type just the last 4 digits");break;}
+      to.tip=Math.round(tn*100);if(c4)to.card4=c4;else delete to.card4;save();openDetail(detailKey);renderToday();toast("Saved · tip "+money(to.tip)+(to.card4?" · **** "+to.card4:""));}break;
     case "togglevoid":var vo=findOrder(detailKey);if(vo){vo.v=!vo.v;save();openDetail(detailKey);renderToday();}break;
     case "addpast":openPast();break;
     case "startpast":startPast();break;

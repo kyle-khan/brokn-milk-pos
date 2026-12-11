@@ -72,3 +72,9 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 ## Tip confirm and sale row total (thread #5, Dec 11)
 - Kyle, Dec 11: each sale row's big number is now the total the customer paid (bill + card fee + HST + tip, like the card machine's Transaction History), with "bill · tip ✓" underneath.
 - A tip counts as confirmed once saved, even as $0.00 (tip field present). Unconfirmed sales show a yellow "Confirm tip?" button (owners only) in place of Details; it opens the sale.
+
+## Sales screens styled like the card machine (thread #5, Dec 11)
+- Kyle, Dec 11: "make it similar" to the GoDaddy/Freepay machine's Transaction History and Transaction Details. Sales list rows: check icon, total paid "incl. $x tip", then "**** 1945 (or payment type) · 3:06 PM · #N", items in small text, and an APPROVED / CONFIRM TIP? / VOIDED badge. Tap a row to open it. Details: Summary, Details (Bill amount, Freepay fee, Subtotal, Tax (HST), Tip, Total, Paid by), Card Details, Items.
+- Times are 12-hour ("3:06 PM") whatever the tablet's language. Dates read "Dec 11, 2026 3:06 PM".
+- Sale numbers shown follow the sale's time (past sales entered later slot into place). The saved o.no is unchanged and still used as the sale's id.
+- New optional order field card4: last 4 card digits typed by an owner in Details (exactly 4 digits, never more). Shown as "**** 1945"; also a Card column in the CSV.
