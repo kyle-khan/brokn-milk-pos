@@ -111,7 +111,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .txn .l3{display:block;font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .txn.isvoid .amt{text-decoration:line-through;color:#888}
 .badge{flex:none;font-size:13px;font-weight:800;letter-spacing:.06em;padding:7px 10px;border-radius:6px}
-.badge.ok{background:#e3f3e8;color:#2e9b57}.badge.void{background:#eee;color:#777}.badge.tip{background:#fde7b0;color:#6b4a00}
+.badge.ok{background:#e3f3e8;color:#2e9b57}.badge.bvoid{background:#eee;color:#777}.badge.tip{background:#fde7b0;color:#6b4a00}
 .tcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px 14px;margin:10px 0}
 .tcard h4{margin:8px 0 6px;font-size:16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
 .tcard .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;color:#666;font-size:15px}
@@ -153,6 +153,8 @@ label.c input{width:24px;height:24px}
 .lockbox{background:var(--card);border-radius:20px;padding:22px;width:100%;max-width:440px;margin:auto}
 .lockbox h2{margin:0 0 4px;font-size:22px}
 .staffpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:14px 0}
+.sysin{border-top:1px solid var(--line);margin-top:18px;padding-top:10px;text-align:center}
+.sysin button{background:none;color:var(--muted);font-size:14px;font-weight:600;padding:8px 14px;text-decoration:underline}
 .staffpick button{background:var(--chip);border-radius:14px;min-height:64px;font-weight:700;font-size:18px;padding:10px}
 .dots{font-size:34px;letter-spacing:10px;text-align:center;min-height:48px;margin:8px 0}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -255,7 +257,8 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4 (last 4 digits only, typed by staff). */
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4 (last 4 digits only, typed by staff), voidBy, voidTs,
+   kind ("refund-cancelled" records) and refAmt; staff.sys (Administrative account). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
 function migrate(){
@@ -309,7 +312,7 @@ function timeStr(ts){var d=new Date(ts),h=d.getHours(),m=d.getMinutes();return (
 var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 /* Sale numbers follow the sale's time (the card machine's time), not the order they were typed in, so a past sale
    entered later slots into place (Kyle, Dec 11). Shown numbers only: the saved o.no stays as the sale's id. */
-function saleNos(){var m={};S.orders.slice().sort(function(a,b){return a.ts-b.ts||a.no-b.no;}).forEach(function(o,i){m[o.no+"_"+o.ts]=i+1;});return m;}
+function saleNos(){var m={};S.orders.filter(function(o){return !isRec(o);}).sort(function(a,b){return a.ts-b.ts||a.no-b.no;}).forEach(function(o,i){m[o.no+"_"+o.ts]=i+1;});return m;}
 function saleNo(o){return saleNos()[o.no+"_"+o.ts];}
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("on");},2200);}
 
@@ -340,7 +343,7 @@ function renderRegister(){
   renderCart();
 }
 function renderCart(){
-  $("orderNo").textContent="#"+(S.orders.filter(function(o){return !pastTs||o.ts<=pastTs;}).length+1);
+  $("orderNo").textContent="#"+(S.orders.filter(function(o){return !isRec(o)&&(!pastTs||o.ts<=pastTs);}).length+1);
   var pb=$("pastBanner");
   if(pastTs){pb.hidden=false;pb.innerHTML='<span style="flex:1">Entering a past sale for '+esc(longDate(pastTs))+'. Tap the items, then how they paid.</span><button class="btn" data-act="cancelpast">Cancel</button>';}
   else pb.hidden=true;
@@ -417,7 +420,7 @@ function renderToday(){
   var today=dayKey(Date.now());
   if(!viewDay)viewDay=today;
   var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;}).sort(function(a,b){return a.ts-b.ts;});
-  var good=os.filter(function(o){return !o.v;}),nos=saleNos();
+  var good=os.filter(function(o){return !o.v&&!isRec(o);}),nos=saleNos();
   var t={sub:0,tax:0,total:0,tip:0,fee:0,hst:0,paid:0},by={},sold={};
   good.forEach(function(o){var b=brk(o);t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.tip+=o.tip||0;t.fee+=b.fee;t.hst+=b.hst;t.paid+=b.paid;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
   var names=Object.keys(sold).sort(function(a,b){return sold[b]-sold[a];});
@@ -430,15 +433,17 @@ function renderToday(){
       (t.tax||taxOn()?tile(esc(S.settings.taxName),money(t.tax)):'')+
       Object.keys(PAY).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+
       (by.none?tile("Payment not set",money(by.none)):'')+tile("Tips",money(t.tip))+tile("Card fees",money(t.fee))+tile("HST (card machine)",money(t.hst))+tile("Customers paid",money(t.paid))+'</div>'+
-    '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
+    '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button><button class="btn" data-act="addrefund">+ Cancelled refund</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
     '<h3>Sales</h3>'+(os.length?'<div class="txns">'+os.slice().reverse().map(function(o){
+      if(isRec(o))return '<button class="txn'+(o.v?' isvoid':'')+'" data-detail="'+o.no+'_'+o.ts+'"><span class="ico x">✕</span><span class="grow"><span class="amt">'+money(o.refAmt||0)+'</span>'+
+        '<span class="l2">'+esc(timeStr(o.ts))+'</span><span class="l3">Refund, cancelled on the card machine · not counted'+(o.staff?' · '+esc(o.staff):'')+'</span></span><span class="badge bvoid">'+(o.v?'VOIDED':'REFUND CANCELLED')+'</span></button>';
       var b=brk(o),need=!o.v&&!tipOk(o);
       return '<button class="txn'+(o.v?' isvoid':'')+'" data-detail="'+o.no+'_'+o.ts+'"><span class="ico'+(o.v?' x':'')+'">'+(o.v?'✕':'✓')+'</span>'+
         '<span class="grow"><span class="amt">'+money(b.paid)+'</span>'+(o.tip?' <span class="incl">incl. '+money(o.tip)+' tip</span>':'')+
         '<span class="l2">'+(o.card4?'**** '+esc(o.card4):esc(PAY[o.pay]||"Payment not set"))+' · '+esc(timeStr(o.ts))+' · #'+nos[o.no+"_"+o.ts]+'</span>'+
         '<span class="l3">'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+(o.staff?' · '+esc(o.staff):'')+(o.manual?' · entered later':'')+'</span></span>'+
-        '<span class="badge '+(o.v?'void':need?'tip':'ok')+'">'+(o.v?'VOIDED':need?'CONFIRM TIP?':'APPROVED')+'</span></button>';
+        '<span class="badge '+(o.v?'bvoid':need?'tip':'ok')+'">'+(o.v?'VOIDED':need?'CONFIRM TIP?':'APPROVED')+'</span></button>';
     }).join("")+'</div>':'<div class="empty">No sales on this day.</div>')+
     (names.length?'<h3>Items sold</h3><div class="list">'+names.map(function(n){return '<div><div class="grow">'+esc(n)+'</div><span class="num">'+sold[n]+'</span></div>';}).join("")+'</div>':'');
 }
@@ -447,10 +452,14 @@ function findOrder(k){return S.orders.filter(function(o){return o.no+"_"+o.ts===
 function openDetail(k){
   var o=findOrder(k);if(!o)return;detailKey=k;
   var b=brk(o),need=!o.v&&!tipOk(o);
+  var acts='<div class="row">'+(o.v?(isAdmin()?'<button class="btn" data-act="togglevoid">Undo void</button>':'')+'<button class="btn danger" data-act="rmsale">Remove transaction</button>':'<button class="btn danger" data-act="togglevoid">Void this sale</button>')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
   function kv(l,v,c){return '<div class="kv'+(c?' '+c:'')+'"><span>'+l+'</span><span>'+v+'</span></div>';}
+  if(isRec(o)){$("dlg").innerHTML='<h2>Transaction Details</h2>'+
+    '<div class="tcard"><h4>Summary <span class="badge bvoid">'+(o.v?'VOIDED':'REFUND CANCELLED')+'</span></h4>'+kv("Date",esc(longDate(o.ts)))+(o.staff?kv("Entered by",esc(o.staff)):'')+'</div>'+
+    '<div class="tcard"><h4>Details</h4>'+kv("<b>Refund</b>",money(o.refAmt||0),"tot")+kv("Paid by","Card")+'</div><p class="note">Record only: no money moved, so it is not in the totals.</p>'+acts;openDlg();return;}
   $("dlg").innerHTML='<h2>Transaction Details</h2>'+
-    '<div class="tcard"><h4>Summary <span class="badge '+(o.v?'void':need?'tip':'ok')+'">'+(o.v?'VOIDED':need?'CONFIRM TIP?':'APPROVED')+'</span></h4>'+
-      kv("Sale","#"+saleNo(o))+kv("Date",esc(longDate(o.ts)))+(o.staff?kv("Staff",esc(o.staff)):'')+(o.manual?kv("Entered","Later, by hand"):'')+'</div>'+
+    '<div class="tcard"><h4>Summary <span class="badge '+(o.v?'bvoid':need?'tip':'ok')+'">'+(o.v?'VOIDED':need?'CONFIRM TIP?':'APPROVED')+'</span></h4>'+
+      kv("Sale","#"+saleNo(o))+kv("Date",esc(longDate(o.ts)))+(o.staff?kv("Staff",esc(o.staff)):'')+(o.manual?kv("Entered","Later, by hand"):'')+(o.v&&o.voidBy?kv("Voided by",esc(o.voidBy)):'')+'</div>'+
     '<div class="tcard"><h4>Details</h4>'+kv("Bill amount",money(b.bill))+(b.fee?kv("Freepay fee",money(b.fee))+kv("Subtotal",money(b.sub)):'')+
       kv("Tax (HST)",money(b.hst))+kv("Tip",tipOk(o)?money(b.tip):'<i>not confirmed</i>')+kv("Total",money(b.paid),"tot")+kv("Paid by",esc(PAY[o.pay]||"Not set"))+'</div>'+
     '<div class="tcard"><h4>Card Details</h4>'+kv("Card",o.card4?'**** '+esc(o.card4):'<i>not entered</i>')+'</div>'+
@@ -459,9 +468,44 @@ function openDetail(k){
     (isAdmin()&&!o.v?'<label class="f">Tip (from the card machine or hub.cpos.com)<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(tipOk(o)?(o.tip/100).toFixed(2):'')+'"></label>'+
       '<label class="f">Card last 4 digits (optional)<input id="card4In" inputmode="numeric" maxlength="4" placeholder="1945" value="'+esc(o.card4||"")+'"></label>'+
       '<div class="row"><button class="btn dark" data-act="savetip">'+(tipOk(o)?'Save':'Confirm tip')+'</button></div>':'')+
-    (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
-    '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
+    (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it.</div>')+
+    acts;
   openDlg();
+}
+/* PIN check for Void (the signed-in person's PIN, any staff) and Remove transaction (any owner's PIN). Kyle, Dec 11. */
+var pinFn=null,pinWho=null,pinBack=null;
+function askPin(title,note,who,fn){
+  pinFn=fn;pinWho=who;pinBack=detailKey;
+  $("dlg").innerHTML='<h2>'+esc(title)+'</h2><p class="note">'+esc(note)+'</p>'+
+    '<label class="f">PIN<input id="pinIn" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
+    '<div class="row"><button class="btn" data-act="pincancel">Cancel</button><button class="btn dark" data-act="pinok">OK</button></div>';
+  openDlg();setTimeout(function(){var i=$("pinIn");if(i)i.focus();},50);
+}
+function pinOk(){
+  var h=pinHash($("pinIn").value.trim()),w=null;
+  if(pinWho==="me"){var m=me();if(m&&m.pinH===h)w=m;}
+  else w=S.staff.filter(function(x){return x.admin&&x.pinH===h;})[0]||null;
+  if(!w){toast(pinWho==="me"?"Wrong PIN":"That isn't an owner's PIN");$("pinIn").value="";return;}
+  var f=pinFn;pinFn=null;detailKey=pinBack;if(f)f(w);
+}
+/* A cancelled refund from the card machine (no money moved). Kept as a record only: kind "refund-cancelled",
+   total 0 so it never counts in totals, refAmt = the refund amount in cents. */
+function isRec(o){return o.kind==="refund-cancelled";}
+function openRefund(){
+  var today=dayKey(Date.now());
+  $("dlg").innerHTML='<h2>Add a cancelled refund</h2><div class="note">For a "Refund cancelled" line on the card machine. It is kept as a record only and never counts in the totals.</div>'+
+    '<label class="f">Date<input type="date" id="rDate" value="'+esc(viewDay||today)+'" max="'+today+'"></label>'+
+    '<label class="f">Time<input type="time" id="rTime" value="12:00"></label>'+
+    '<label class="f">Refund amount<input id="rAmt" inputmode="decimal" placeholder="2.00"></label>'+
+    '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn dark" data-act="saverefund">Save</button></div>';
+  openDlg();
+}
+function saveRefund(){
+  var dv=$("rDate").value,ts=new Date(dv+"T"+($("rTime").value||"12:00")).getTime(),a=parseFloat(String($("rAmt").value).replace(/[$\s]/g,""));
+  if(!dv||!isFinite(ts)||ts>Date.now()){toast("Pick a date and time that already happened.");return;}
+  if(!isFinite(a)||a<=0||a>10000){toast("Type the amount like 2.00");return;}
+  var who=me();S.orders.push({no:S.seq,ts:ts,lines:[{name:"Refund (cancelled)",qty:1,unit:0,mods:[]}],sub:0,tax:0,total:0,v:false,pay:"credit",staff:who?who.name:"",staffId:who?who.id:null,manual:true,kind:"refund-cancelled",refAmt:Math.round(a*100),tip:0});
+  S.seq++;save();closeDlg();viewDay=dayKey(ts);renderToday();toast("Cancelled refund saved");
 }
 function openPast(){
   var d=new Date(),today=dayKey(d.getTime());
@@ -485,7 +529,7 @@ function buildCsv(os){
   var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip","Card fee","HST (card machine)","Total paid","Card"]];
   var nos=saleNos();
   os.forEach(function(o){
-    rows.push([nos[o.no+"_"+o.ts],dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2),(brk(o).fee/100).toFixed(2),(brk(o).hst/100).toFixed(2),(brk(o).paid/100).toFixed(2),o.card4?"**** "+o.card4:""]);
+    rows.push([nos[o.no+"_"+o.ts]||"",dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),isRec(o)?"REFUND CANCELLED ("+((o.refAmt||0)/100).toFixed(2)+")":o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2),(brk(o).fee/100).toFixed(2),(brk(o).hst/100).toFixed(2),(brk(o).paid/100).toFixed(2),o.card4?"**** "+o.card4:""]);
   });
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n");
 }
@@ -559,9 +603,9 @@ function saveItem(){
 function renderSettings(){
   $("settings").innerHTML='<h2>Settings</h2>'+
     '<label class="f">Shop name<input id="sShop" value="'+esc(S.settings.shop)+'"></label>'+
-    '<h3>Staff</h3><p class="note">Each person signs in with their name and PIN. Sales are saved with who rang them in. Owners can also use Menu and Settings, add past sales, change how a sale was paid and void sales.</p>'+
-    '<div class="list">'+S.staff.map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.admin?'<small>Owner</small>':'')+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div><button class="btn" data-owner="'+esc(x.id)+'">'+(x.admin?"Make staff":"Make owner")+'</button><button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button></div>';}).join("")+'</div>'+
-    '<div class="row"><button class="btn dark" data-act="addstaff">+ Add staff</button></div>'+
+    '<h3>Staff</h3><p class="note">Each person signs in with their name and PIN. Sales are saved with who rang them in. Owners can also use Menu and Settings, add past sales, change how a sale was paid, undo voids and remove voided sales (with an owner PIN). Anyone can void a sale with their own PIN. The Administrative account has every permission.</p>'+
+    '<div class="list">'+S.staff.slice().sort(function(a,b){return (a.sys?1:0)-(b.sys?1:0);}).map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.sys?'<small>All permissions</small>':x.admin?'<small>Owner</small>':'')+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div>'+(x.sys?'':'<button class="btn" data-owner="'+esc(x.id)+'">'+(x.admin?"Make staff":"Make owner")+'</button>')+'<button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button></div>';}).join("")+'</div>'+
+    '<div class="row"><button class="btn dark" data-act="addstaff">+ Add staff</button>'+(S.staff.some(function(x){return x.sys;})?'':'<button class="btn" data-act="addsys">+ Administrative account</button>')+'</div>'+
     '<h3>Tax</h3>'+
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
     '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
@@ -622,7 +666,8 @@ function renderLock(){
   if(!sel){
     lockSel=null;
     b.innerHTML='<h2>'+esc(S.settings.shop)+'</h2><p class="note">Who\'s working? Tap your name.</p><div class="staffpick">'+
-      S.staff.map(function(x){return '<button data-signin="'+esc(x.id)+'">'+esc(x.name)+'</button>';}).join("")+'</div>';
+      S.staff.filter(function(x){return !x.sys;}).map(function(x){return '<button data-signin="'+esc(x.id)+'">'+esc(x.name)+'</button>';}).join("")+'</div>'+
+      S.staff.filter(function(x){return x.sys;}).map(function(x){return '<div class="sysin"><button data-signin="'+esc(x.id)+'">'+esc(x.name)+'</button></div>';}).join("");
     return;
   }
   b.innerHTML='<h2>Hi '+esc(sel.name)+'</h2><p class="note">Enter your PIN.</p><div class="dots" id="dots"></div><div class="keypad">'+
@@ -651,18 +696,22 @@ function firstStaff(){
   var x={id:uid(),name:n,pinH:pinHash(p),admin:true};S.staff.push(x);S.curStaff=x.id;save();renderLock();show("register");
 }
 var staffEdit=null;
-function openStaff(id){
-  var x=id?S.staff.filter(function(y){return y.id===id;})[0]:null;staffEdit=x?x.id:"new";
-  $("dlg").innerHTML='<h2>'+(x?"New PIN for "+esc(x.name):"Add staff")+'</h2>'+
-    (x?'':'<label class="f">Name<input id="stName" autocomplete="off"></label>')+
+/* Administrative account (Kyle, Dec 11): staff.sys = true. All permissions like an owner, listed small at the bottom of
+   the sign-in screen, not as a main account. Its PIN is set on the device only. */
+function openStaff(id,sys){
+  var x=id?S.staff.filter(function(y){return y.id===id;})[0]:null;staffEdit=x?x.id:sys?"sys":"new";
+  $("dlg").innerHTML='<h2>'+(x?"New PIN for "+esc(x.name):sys?"Administrative account":"Add staff")+'</h2>'+
+    (sys?'<p class="note">For Kyle. Has all permissions and shows small at the bottom of the sign-in screen.</p>':'')+
+    (x||sys?'':'<label class="f">Name<input id="stName" autocomplete="off"></label>')+
     '<label class="f">PIN (4 to 6 numbers)<input id="stPin" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
-    (x?'':'<label class="c"><input type="checkbox" id="stAdmin"> Owner (can use Menu and Settings, add past sales, fix and void sales)</label>')+
+    (x||sys?'':'<label class="c"><input type="checkbox" id="stAdmin"> Owner (can use Menu and Settings, add past sales, fix sales and remove voided ones)</label>')+
     '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn dark" data-act="savestaff">Save</button></div>';
   openDlg();
 }
 function saveStaff(){
   var p=$("stPin").value.trim();if(!goodPin(p)){toast("PIN must be 4 to 6 numbers.");return;}
-  if(staffEdit==="new"){var n=$("stName").value.trim();if(!n){toast("Type a name.");return;}S.staff.push({id:uid(),name:n,pinH:pinHash(p),admin:$("stAdmin").checked});}
+  if(staffEdit==="sys"){if(!S.staff.some(function(y){return y.sys;}))S.staff.push({id:uid(),name:"Administrative",pinH:pinHash(p),admin:true,sys:true});}
+  else if(staffEdit==="new"){var n=$("stName").value.trim();if(!n){toast("Type a name.");return;}S.staff.push({id:uid(),name:n,pinH:pinHash(p),admin:$("stAdmin").checked});}
   else S.staff.forEach(function(y){if(y.id===staffEdit)y.pinH=pinHash(p);});
   save();closeDlg();renderSettings();toast("Saved");
 }
@@ -693,7 +742,7 @@ document.addEventListener("click",function(e){
   if(d.edit){openEdit(d.edit);return;}
   if(d.pay){finish(d.pay);return;}
   if(d.detail){openDetail(d.detail);return;}
-  if((d.repay||d.act==="togglevoid"||d.act==="savetip"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
+  if((d.repay||d.act==="addsys"||d.act==="addrefund"||d.act==="savetip"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
   if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;setTerm(o);save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
   if(d.day){viewDay=shiftDay(viewDay,+d.day);renderToday();return;}
   if(d.signin){lockSel=d.signin;lockPin="";renderLock();return;}
@@ -707,6 +756,7 @@ document.addEventListener("click",function(e){
     ask("Remove "+rs.name+"?","They won't be able to sign in. Their past sales keep their name.","Remove",function(){S.staff=S.staff.filter(function(y){return y.id!==rs.id;});if(S.curStaff===rs.id)S.curStaff=null;save();renderLock();renderSettings();});return;}
   switch(d.act){
     case "close":closeDlg();break;
+    case "pincancel":var bk=pinBack;pinFn=null;if(bk&&findOrder(bk))openDetail(bk);else closeDlg();break;
     case "yes":var f=confirmFn;closeDlg();if(f)f();break;
     case "addpick":if(pick){var p=pick;var ms=p.item.mods.filter(function(x,ix){return p.on[ix];}).map(function(x){return {name:x.name,price:x.price};});closeDlg();addLine(p.item,ms);}break;
     case "clear":if(S.cart.length)ask("Clear this order?","Everything in the current order will be removed.","Clear",function(){S.cart=[];save();renderCart();});break;
@@ -714,12 +764,20 @@ document.addEventListener("click",function(e){
     case "notme":lockSel=null;lockPin="";renderLock();break;
     case "firststaff":firstStaff();break;
     case "addstaff":openStaff(null);break;
+    case "addsys":openStaff(null,true);break;
+    case "addrefund":openRefund();break;
+    case "saverefund":saveRefund();break;
+    case "pinok":pinOk();break;
+    case "rmsale":var ro=findOrder(detailKey);if(!ro||!ro.v){toast("Void it first.");break;}
+      askPin("Remove transaction","An owner enters their PIN. This deletes the voided sale from this tablet for good.","owner",function(){var k=detailKey;S.orders=S.orders.filter(function(o){return o.no+"_"+o.ts!==k;});save();closeDlg();renderToday();toast("Transaction removed");});break;
     case "savestaff":saveStaff();break;
     case "savetip":var to=findOrder(detailKey);if(to){var tv=String($("tipIn").value).replace(/[$\s]/g,""),tn=tv===""?0:parseFloat(tv);
       if(!isFinite(tn)||tn<0||tn>10000){toast("Type the tip like 1.50");break;}
       var c4=String(($("card4In")||{}).value||"").replace(/\D/g,"");if(c4&&c4.length!==4){toast("Card: type just the last 4 digits");break;}
       to.tip=Math.round(tn*100);if(c4)to.card4=c4;else delete to.card4;save();openDetail(detailKey);renderToday();toast("Saved · tip "+money(to.tip)+(to.card4?" · **** "+to.card4:""));}break;
-    case "togglevoid":var vo=findOrder(detailKey);if(vo){vo.v=!vo.v;save();openDetail(detailKey);renderToday();}break;
+    case "togglevoid":var vo=findOrder(detailKey);if(!vo)break;
+      if(vo.v){if(!isAdmin()){toast("Only an owner can undo a void.");break;}vo.v=false;save();openDetail(detailKey);renderToday();break;}
+      askPin("Void this sale","Enter your PIN to void it.","me",function(w){vo.v=true;vo.voidBy=w.name;vo.voidTs=Date.now();save();openDetail(vo.no+"_"+vo.ts);renderToday();toast("Voided");});break;
     case "addpast":openPast();break;
     case "startpast":startPast();break;
     case "cancelpast":pastTs=null;renderCart();toast("Past sale cancelled");break;
