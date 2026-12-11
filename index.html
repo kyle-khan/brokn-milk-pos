@@ -239,12 +239,16 @@ function load(){
 function migrate(){
   S.staff=S.staff||[];
   if(S.curStaff&&!S.staff.some(function(x){return x.id===S.curStaff;}))S.curStaff=null;
+  /* Owners (staff.admin) were added after staff: if nobody is an owner yet, everyone already set up becomes one, so no one is locked out. */
+  if(S.staff.length&&!S.staff.some(function(x){return x.admin;}))S.staff.forEach(function(x){x.admin=true;});
   /* Kyle, Dec 11: stop charging tax. Devices saved before this switch existed start with tax off. */
   if(typeof S.settings.taxOn!=="boolean")S.settings.taxOn=false;
   if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
 }
 function taxOn(){return S.settings.taxOn===true;}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
+function isAdmin(){var m=me();return !!(m&&m.admin);}
+function owners(){return S.staff.filter(function(x){return x.admin;});}
 /* Not real security: a PIN only keeps casual hands off. Stored hashed so it isn't readable in a backup. */
 function pinHash(pin){var h=2166136261;pin="bm-pin:"+pin;for(var i=0;i<pin.length;i++){h^=pin.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(16);}
 var PAY={debit:"Debit",credit:"Credit",gift:"Gift card",cash:"Cash"};
@@ -377,7 +381,7 @@ function renderToday(){
       (t.tax||taxOn()?tile(esc(S.settings.taxName),money(t.tax)):'')+
       Object.keys(PAY).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+
       (by.none?tile("Payment not set",money(by.none)):'')+'</div>'+
-    '<div class="row"><button class="btn dark" data-act="addpast">+ Add a past sale</button><button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
+    '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
     '<h3>Sales</h3>'+(os.length?'<div class="list">'+os.slice().reverse().map(function(o){
       return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b> '+payChip(o.pay)+'<small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small><small>'+(o.staff?esc(o.staff):"")+(o.manual?(o.staff?" · ":"")+"entered later":"")+(o.v?" · voided":"")+'</small></div><span class="num">'+money(o.total)+'</span>'+
@@ -393,8 +397,8 @@ function openDetail(k){
     '<div class="list" style="margin:12px 0">'+o.lines.map(function(l){return '<div><div class="grow">'+l.qty+'× '+esc(l.name)+(l.mods.length?'<small>'+esc(l.mods.join(", "))+'</small>':'')+'</div><span class="num">'+money(l.unit*l.qty)+'</span></div>';}).join("")+
     (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
     '<div><div class="grow"><b>Total</b></div><span class="num">'+money(o.total)+'</span></div></div>'+
-    '<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>'+
-    '<div class="row"><button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button><span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
+    (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
+    '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
   openDlg();
 }
 function openPast(){
@@ -492,8 +496,8 @@ function saveItem(){
 function renderSettings(){
   $("settings").innerHTML='<h2>Settings</h2>'+
     '<label class="f">Shop name<input id="sShop" value="'+esc(S.settings.shop)+'"></label>'+
-    '<h3>Staff</h3><p class="note">Each person signs in with their name and PIN. Sales are saved with who rang them in.</p>'+
-    '<div class="list">'+S.staff.map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div><button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button></div>';}).join("")+'</div>'+
+    '<h3>Staff</h3><p class="note">Each person signs in with their name and PIN. Sales are saved with who rang them in. Owners can also use Menu and Settings, add past sales, change how a sale was paid and void sales.</p>'+
+    '<div class="list">'+S.staff.map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.admin?'<small>Owner</small>':'')+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div><button class="btn" data-owner="'+esc(x.id)+'">'+(x.admin?"Make staff":"Make owner")+'</button><button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button></div>';}).join("")+'</div>'+
     '<div class="row"><button class="btn dark" data-act="addstaff">+ Add staff</button></div>'+
     '<h3>Tax</h3>'+
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
@@ -534,11 +538,12 @@ var lockSel=null,lockPin="";
 function renderLock(){
   var who=me(),L=$("lock");
   $("who").hidden=!who;
+  [].forEach.call(document.querySelectorAll('#nav [data-tab="menu"],#nav [data-tab="settings"]'),function(b){b.hidden=!(who&&who.admin);});
   if(who){$("who").textContent=who.name+" · Sign out";L.classList.remove("on");return;}
   L.classList.add("on");
   var b=$("lockbox");
   if(!S.staff.length){
-    b.innerHTML='<h2>'+esc(S.settings.shop)+'</h2><p class="note">Set up the first staff sign-in. More people can be added later in Settings.</p>'+
+    b.innerHTML='<h2>'+esc(S.settings.shop)+'</h2><p class="note">Set up the first sign-in. This person is an owner and can add everyone else in Settings.</p>'+
       '<label class="f">Name<input id="nsName" autocomplete="off"></label>'+
       '<label class="f">PIN (4 to 6 numbers)<input id="nsPin" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
       '<div class="row"><button class="btn primary" data-act="firststaff">Save and sign in</button></div>';
@@ -574,7 +579,7 @@ function firstStaff(){
   var n=$("nsName").value.trim(),p=$("nsPin").value.trim();
   if(!n){toast("Type a name.");return;}
   if(!goodPin(p)){toast("PIN must be 4 to 6 numbers.");return;}
-  var x={id:uid(),name:n,pinH:pinHash(p)};S.staff.push(x);S.curStaff=x.id;save();renderLock();show("register");
+  var x={id:uid(),name:n,pinH:pinHash(p),admin:true};S.staff.push(x);S.curStaff=x.id;save();renderLock();show("register");
 }
 var staffEdit=null;
 function openStaff(id){
@@ -582,18 +587,20 @@ function openStaff(id){
   $("dlg").innerHTML='<h2>'+(x?"New PIN for "+esc(x.name):"Add staff")+'</h2>'+
     (x?'':'<label class="f">Name<input id="stName" autocomplete="off"></label>')+
     '<label class="f">PIN (4 to 6 numbers)<input id="stPin" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
+    (x?'':'<label class="c"><input type="checkbox" id="stAdmin"> Owner (can use Menu and Settings, add past sales, fix and void sales)</label>')+
     '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn dark" data-act="savestaff">Save</button></div>';
   openDlg();
 }
 function saveStaff(){
   var p=$("stPin").value.trim();if(!goodPin(p)){toast("PIN must be 4 to 6 numbers.");return;}
-  if(staffEdit==="new"){var n=$("stName").value.trim();if(!n){toast("Type a name.");return;}S.staff.push({id:uid(),name:n,pinH:pinHash(p)});}
+  if(staffEdit==="new"){var n=$("stName").value.trim();if(!n){toast("Type a name.");return;}S.staff.push({id:uid(),name:n,pinH:pinHash(p),admin:$("stAdmin").checked});}
   else S.staff.forEach(function(y){if(y.id===staffEdit)y.pinH=pinHash(p);});
   save();closeDlg();renderSettings();toast("Saved");
 }
 
 /* ---------- events ---------- */
 function show(tab){
+  if((tab==="menu"||tab==="settings")&&!isAdmin())tab="register";
   [].forEach.call(document.querySelectorAll("#nav button"),function(b){b.classList.toggle("on",b.dataset.tab===tab);});
   [].forEach.call(document.querySelectorAll(".view"),function(v){v.classList.toggle("on",v.id==="v-"+tab);});
   if(tab==="register")renderRegister();
@@ -617,13 +624,17 @@ document.addEventListener("click",function(e){
   if(d.edit){openEdit(d.edit);return;}
   if(d.pay){finish(d.pay);return;}
   if(d.detail){openDetail(d.detail);return;}
+  if((d.repay||d.act==="togglevoid"||d.act==="addpast"||d.act==="startpast"||d.edit||d.rmstaff||d.owner||d.pinfor)&&!isAdmin()){toast("Only an owner can do that.");return;}
   if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
   if(d.day){viewDay=shiftDay(viewDay,+d.day);renderToday();return;}
   if(d.signin){lockSel=d.signin;lockPin="";renderLock();return;}
   if(d.pin){pinKey(d.pin);return;}
   if(d.pinfor){openStaff(d.pinfor);return;}
+  if(d.owner){var ow=S.staff.filter(function(y){return y.id===d.owner;})[0];if(!ow)return;
+    if(ow.admin&&owners().length<2){toast("There must be at least one owner.");return;}
+    ow.admin=!ow.admin;save();renderLock();if(isAdmin())renderSettings();else show("register");return;}
   if(d.rmstaff){var rs=S.staff.filter(function(y){return y.id===d.rmstaff;})[0];if(!rs)return;
-    if(S.staff.length<2){toast("Add another person before removing the last one.");return;}
+    if(rs.admin&&owners().length<2){toast("Make someone else an owner before removing the last one.");return;}
     ask("Remove "+rs.name+"?","They won't be able to sign in. Their past sales keep their name.","Remove",function(){S.staff=S.staff.filter(function(y){return y.id!==rs.id;});if(S.curStaff===rs.id)S.curStaff=null;save();renderLock();renderSettings();});return;}
   switch(d.act){
     case "close":closeDlg();break;
