@@ -340,6 +340,9 @@ function tipOk(o){return typeof o.tip==="number";}
 function setTerm(o){var c=termCalc(o.total,o.pay);o.cardFee=c.fee;o.termHst=c.hst;}
 function taxOn(){return S.settings.taxOn===true;}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
+/* Kyle, Dec 11 (thread #6): risky Settings buttons (restore, restart numbers, delete orders, reset menu, sync sign-out,
+   password and online logins) are for the Administrative account only, not owners. */
+function isSys(){var m=me();return !!(m&&m.sys);}
 function isAdmin(){var m=me();return !!(m&&m.admin);}
 function owners(){return S.staff.filter(function(x){return x.admin;});}
 /* Not real security: a PIN only keeps casual hands off. Stored hashed so it isn't readable in a backup. */
@@ -935,9 +938,9 @@ function renderSettings(){
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
     '<h3>Data</h3><p class="note">The menu and orders are kept in this browser on this device. With Online sync on, they are also saved on the shop\'s server and shared with its other signed-in devices. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
     '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
-    '<div class="row"><button class="btn" data-act="backup">Copy backup</button><button class="btn" data-act="restore">Restore from backup</button></div><div id="bkBox"></div>'+
+    '<div class="row"><button class="btn" data-act="backup">Copy backup</button>'+(isSys()?'<button class="btn" data-act="restore">Restore from backup</button>':'')+'</div><div id="bkBox"></div>'+
     '<div id="syncBox">'+syHtml()+'</div>'+
-    '<div class="row"><button class="btn" data-act="resetno">Restart order numbers at 1</button><button class="btn danger" data-act="wipeorders">Delete all saved orders</button><button class="btn danger" data-act="resetmenu">Reset menu to placeholders</button></div>';
+    (!isSys()?'':'<div class="row"><button class="btn" data-act="resetno">Restart order numbers at 1</button><button class="btn danger" data-act="wipeorders">Delete all saved orders</button><button class="btn danger" data-act="resetmenu">Reset menu to placeholders</button></div>');
 }
 
 function backupText(){var o=JSON.parse(JSON.stringify(S));o.cart=[];return JSON.stringify({bm_backup:1,at:Date.now(),data:o});}
@@ -1160,11 +1163,11 @@ document.addEventListener("click",function(e){
       save();$("shop").textContent=S.settings.shop;renderSettings();toast("Settings saved");break;
     case "backup":showBackup();break;
     case "copybk":copyText($("bkText").value,"bkText");break;
-    case "restore":showRestore();break;
-    case "dorestore":doRestore();break;
-    case "resetno":ask("Restart order numbers?","The next order will be #1.","Restart",function(){S.seq=1;save();toast("Next order is #1");});break;
-    case "wipeorders":ask("Delete all saved orders?","Export first if you need them. With Online sync on, they are deleted online and on other devices too. This cannot be undone.","Delete orders",function(){S.orders=[];save();toast("Orders deleted");});break;
-    case "resetmenu":ask("Reset the menu?","Your menu changes will be replaced with the placeholder items.","Reset menu",function(){S.menu=defaults().menu;save();toast("Menu reset");});break;
+    case "restore":if(isSys())showRestore();break;
+    case "dorestore":if(isSys())doRestore();break;
+    case "resetno":if(isSys())ask("Restart order numbers?","The next order will be #1.","Restart",function(){S.seq=1;save();toast("Next order is #1");});break;
+    case "wipeorders":if(isSys())ask("Delete all saved orders?","Export first if you need them. With Online sync on, they are deleted online and on other devices too. This cannot be undone.","Delete orders",function(){S.orders=[];save();toast("Orders deleted");});break;
+    case "resetmenu":if(isSys())ask("Reset the menu?","Your menu changes will be replaced with the placeholder items.","Reset menu",function(){S.menu=defaults().menu;save();toast("Menu reset");});break;
   }
 });
 
@@ -1325,8 +1328,8 @@ function syHtml(){
   }
   h+='<p class="note">Signed in as <b>'+esc(Y.email)+'</b>. '+(!Y.base?'Signed in, but this device is not linked to the shop\'s online data yet.':Y.off?'No internet right now: changes are saved here and will sync when it\'s back.':Y.last?'Last synced '+timeStr(Y.last)+'.':'')+'</p>'+
     (Y.err?'<p class="note" style="color:var(--bad)">'+esc(Y.err)+'</p>':'')+
-    '<div class="row">'+(!Y.base?'<button class="btn dark" data-sy="link">Link this device</button>':'<button class="btn dark" data-sy="now">Sync now</button>')+'<button class="btn" data-sy="pw">Change password</button><button class="btn" data-sy="logout">Sign out of sync</button></div>';
-  if(Y.boss){
+    '<div class="row">'+(!Y.base?'<button class="btn dark" data-sy="link">Link this device</button>':'<button class="btn dark" data-sy="now">Sync now</button>')+(isSys()?'<button class="btn" data-sy="pw">Change password</button><button class="btn" data-sy="logout">Sign out of sync</button>':'')+'</div>';
+  if(Y.boss&&isSys()){
     h+='<h3>Online logins</h3><p class="note">Only your main login sees this. Each login here can open this shop\'s data.</p>';
     if(syUsers)h+='<div class="list">'+syUsers.map(function(u){return '<div><div class="grow"><b>'+esc(u.email)+'</b><small>'+(u.shops.indexOf("*")>=0?"All shops":esc(u.shops.join(", ")))+'</small></div>'+(u.email===Y.email?'<small>You</small>':'<button class="btn danger" data-syrm="'+esc(u.email)+'">Remove</button>')+'</div>';}).join("")+'</div>';
     else h+='<div class="row"><button class="btn" data-sy="users">Show logins</button></div>';
@@ -1340,8 +1343,9 @@ function syDone(j){Y.token=j.token;Y.email=j.email;Y.boss=(j.shops||[]).indexOf(
 function syLoadUsers(){api("GET","users").then(function(j){syUsers=j.users;syDraw();},function(e){toast(e.message);});}
 document.addEventListener("click",function(e){
   var t=e.target.closest("button");if(!t)return;
-  if(t.dataset.syrm){var em=t.dataset.syrm;ask("Remove "+em+"?","They won't be able to open the shop's data online any more.","Remove",function(){closeDlg();api("DELETE","users?email="+encodeURIComponent(em)).then(syLoadUsers,function(x){toast(x.message);});});return;}
+  if(t.dataset.syrm&&isSys()){var em=t.dataset.syrm;ask("Remove "+em+"?","They won't be able to open the shop's data online any more.","Remove",function(){closeDlg();api("DELETE","users?email="+encodeURIComponent(em)).then(syLoadUsers,function(x){toast(x.message);});});return;}
   var a=t.dataset.sy;if(!a)return;
+  if({logout:1,pw:1,pwsave:1,users:1,adduser:1}[a]&&!isSys())return;
   var dev=navigator.userAgent.slice(0,80);
   if(a==="login")api("POST","login",{email:syVal("syEmail"),password:syVal("syPw"),device:dev}).then(syDone,function(x){toast(x.message);});
   else if(a==="setup")api("POST","setup",{email:syVal("syEmail"),password:syVal("syPw"),code:syVal("syCode"),device:dev}).then(syDone,function(x){toast(x.message);});
