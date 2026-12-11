@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Broken Milk Register</title>
+<title>Brokn Milk Register</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f3a34">
 <meta name="claude:search" content="A simple touch-screen register for a cafe counter. Staff tap menu items to build an order and see the subtotal, tax and total to key into a separate card terminal. It keeps a tally of the day's orders with a CSV export and has an editable menu. It takes no payments. Also called a point of sale, POS, till or order pad.">
@@ -12,6 +12,7 @@
   --bg:#f4f1ec;--card:#fff;--ink:#1f2328;--muted:#6b7280;--line:#e3ded6;
   --brand:#1f3a34;--brand-ink:#fff;--accent:#c96f3b;--ok:#1d7a4f;--bad:#b3362b;--chip:#ebe6dd;
 }
+[hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;touch-action:manipulation}
@@ -76,6 +77,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
   nav button{flex:1;padding:10px 6px}
 }
 
+@media (min-width:1200px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+  .item{min-height:112px}
+  .item b{font-size:17px}
+  .cart{width:400px}
+}
+
 /* pages */
 .page{flex:1;overflow-y:auto;padding:16px;max-width:900px;width:100%;margin:0 auto}
 .page h2{margin:6px 0 10px;font-size:20px}
@@ -108,15 +116,39 @@ label.c input{width:24px;height:24px}
 .mods button.on{background:var(--brand);color:#fff}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:12px 18px;border-radius:12px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
+/* payment buttons, staff, past sale */
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 14px 14px}
+.pay button{min-height:62px;border-radius:12px;font-weight:800;font-size:19px;color:#fff}
+.pay button:disabled{opacity:.35}
+.pay button:active{transform:scale(.97)}
+.p-debit{background:#1d5fa8}.p-credit{background:#6b3fa0}.p-gift{background:#b5562b}.p-cash{background:#1d7a4f}
+.cart h2 .clr{color:var(--bad);font-weight:700;padding:0 4px}
+.who{background:rgba(255,255,255,.14);color:#fff;padding:8px 14px;border-radius:10px;font-weight:600;min-height:44px;white-space:nowrap}
+.banner{background:#fde8d7;color:#6b2f0e;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:600}
+.banner .btn{min-height:40px;padding:8px 14px}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;color:#fff;font-size:12px;font-weight:700;vertical-align:1px}
+.chip.p-none{background:#9aa0a6}
+.lock{position:fixed;inset:0;background:var(--brand);z-index:15;display:none;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.lock.on{display:flex}
+.lockbox{background:var(--card);border-radius:20px;padding:22px;width:100%;max-width:440px;margin:auto}
+.lockbox h2{margin:0 0 4px;font-size:22px}
+.staffpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:14px 0}
+.staffpick button{background:var(--chip);border-radius:14px;min-height:64px;font-weight:700;font-size:18px;padding:10px}
+.dots{font-size:34px;letter-spacing:10px;text-align:center;min-height:48px;margin:8px 0}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.keypad button{min-height:66px;border-radius:14px;background:var(--chip);font-size:26px;font-weight:700}
+.keypad button.ok{background:var(--ok);color:#fff;font-size:20px}
+.navs{display:flex;gap:6px}
 textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:10px;padding:8px}
 </style>
 </head>
 <body>
 <header>
   <h1 id="shop"></h1>
+  <button class="who" id="who" data-act="signout" hidden></button>
   <nav id="nav">
     <button data-tab="register" class="on">Register</button>
-    <button data-tab="today">Today</button>
+    <button data-tab="today">Sales</button>
     <button data-tab="menu">Menu</button>
     <button data-tab="settings">Settings</button>
   </nav>
@@ -125,17 +157,20 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
 <main>
   <section class="view on" id="v-register">
     <div class="left">
+      <div class="banner" id="pastBanner" hidden></div>
       <div class="cats" id="cats"></div>
       <div class="grid" id="grid"></div>
     </div>
     <aside class="cart">
-      <h2><span>Current order</span><span id="orderNo"></span></h2>
+      <h2><span>Current order <span id="orderNo"></span></span><button class="clr" data-act="clear">Clear</button></h2>
       <div class="lines" id="lines"></div>
       <div class="sum" id="sum"></div>
-      <div class="hint">Key the total into the card terminal, or take cash. This screen takes no payments.</div>
-      <div class="acts">
-        <button class="btn danger" data-act="clear">Clear</button>
-        <button class="btn primary" data-act="done" id="doneBtn">Done · next order</button>
+      <div class="hint">Key card totals into the card machine, then tap how they paid to save the sale. This screen takes no payments.</div>
+      <div class="pay" id="payBtns">
+        <button class="p-debit" data-pay="debit">Debit</button>
+        <button class="p-credit" data-pay="credit">Credit</button>
+        <button class="p-gift" data-pay="gift">Gift card</button>
+        <button class="p-cash" data-pay="cash">Cash</button>
       </div>
     </aside>
   </section>
@@ -143,6 +178,7 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
   <section class="view" id="v-menu"><div class="page" id="menu"></div></section>
   <section class="view" id="v-settings"><div class="page" id="settings"></div></section>
 </main>
+<div class="lock" id="lock"><div class="lockbox" id="lockbox"></div></div>
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -158,7 +194,7 @@ function m(a){return JSON.parse(JSON.stringify(a));}
 var uidN=0;
 function uid(){return Date.now().toString(36)+(uidN++).toString(36)+Math.random().toString(36).slice(2,6);}
 function defaults(){
-  /* Broken Milk's menu and button layout as set up in their old register (Dec 2026, see menu/cpos-menu.md). All items HST.
+  /* Brokn Milk's menu and button layout as set up in their old register (Dec 2026, see menu/cpos-menu.md). All items HST.
      Cup and sugar cone are the base price; a homemade waffle adds $2.00. */
   var WAFFLE=[{name:"Homemade waffle",price:200}];
   var SCOOP=WAFFLE.concat([{name:"Chocolate shot",price:50},{name:"Caramel shot",price:50},{name:"Sprinkles",price:0}]);
@@ -181,11 +217,11 @@ function defaults(){
     ["Retail","Ramen",265,null,"#ffffff","#8fbc8f"],["Retail","Hamburger",150,null,"#ffffff","#ff9f7a"]
   ];
   return {
-    settings:{shop:"Broken Milk",taxName:"HST",taxRate:13},
+    settings:{shop:"Brokn Milk",taxName:"HST",taxRate:13,taxOn:false},
     menu:raw.map(function(r){var o={id:uid(),cat:r[0],name:r[1],price:r[2],tax:true,mods:r[3]?m(r[3]):[]};if(r[5]){o.fg=r[4];o.bg=r[5];}return o;}),
     catColors:{Food:"#a52a2a",Beverage:"#20b2aa",Retail:"#d8bfd8"},
     menuVer:MENU_VER,
-    orders:[],seq:1,cart:[]
+    orders:[],seq:1,cart:[],staff:[],curStaff:null
   };
 }
 var S, storageOk=true, menuUpdated=false;
@@ -195,10 +231,24 @@ function load(){
     var t=localStorage.getItem(KEY);
     if(t){var o=JSON.parse(t);if(o&&o.menu&&o.settings){S=o;S.orders=S.orders||[];S.cart=S.cart||[];S.seq=S.seq||1;
       if(!(S.menuVer>=MENU_VER)){S.menu=d.menu;S.catColors=d.catColors;S.menuVer=MENU_VER;menuUpdated=true;}
-      return;}}
+      migrate();return;}}
   }catch(e){storageOk=false;}
-  S=d;
+  S=d;migrate();
 }
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual. */
+function migrate(){
+  S.staff=S.staff||[];
+  if(S.curStaff&&!S.staff.some(function(x){return x.id===S.curStaff;}))S.curStaff=null;
+  /* Kyle, Dec 11: stop charging tax. Devices saved before this switch existed start with tax off. */
+  if(typeof S.settings.taxOn!=="boolean")S.settings.taxOn=false;
+  if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
+}
+function taxOn(){return S.settings.taxOn===true;}
+function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
+/* Not real security: a PIN only keeps casual hands off. Stored hashed so it isn't readable in a backup. */
+function pinHash(pin){var h=2166136261;pin="bm-pin:"+pin;for(var i=0;i<pin.length;i++){h^=pin.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(16);}
+var PAY={debit:"Debit",credit:"Credit",gift:"Gift card",cash:"Cash"};
+function payChip(p){return PAY[p]?'<span class="chip p-'+p+'">'+PAY[p]+'</span>':'<span class="chip p-none">Not set</span>';}
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(S));storageOk=true;}catch(e){storageOk=false;}
   $("warn").hidden=storageOk;
@@ -216,7 +266,7 @@ function lineUnit(l){return l.price+l.mods.reduce(function(a,x){return a+x.price
 function calc(lines){
   var sub=0,taxable=0;
   lines.forEach(function(l){var t=lineUnit(l)*l.qty;sub+=t;if(l.tax)taxable+=t;});
-  var tax=Math.round(taxable*(Number(S.settings.taxRate)||0)/100);
+  var tax=taxOn()?Math.round(taxable*(Number(S.settings.taxRate)||0)/100):0;
   return {sub:sub,tax:tax,total:sub+tax};
 }
 
@@ -239,16 +289,19 @@ function renderRegister(){
 }
 function renderCart(){
   $("orderNo").textContent="#"+S.seq;
+  var pb=$("pastBanner");
+  if(pastTs){pb.hidden=false;pb.innerHTML='<span style="flex:1">Entering a past sale for '+esc(longDate(pastTs))+'. Tap the items, then how they paid.</span><button class="btn" data-act="cancelpast">Cancel</button>';}
+  else pb.hidden=true;
   $("lines").innerHTML=S.cart.length?S.cart.map(function(l,ix){
     return '<div class="line"><div class="nm"><b>'+esc(l.name)+'</b>'+(l.mods.length?'<small>'+esc(l.mods.map(function(x){return x.name;}).join(", "))+'</small>':'')+'</div>'+
       '<div class="qty"><button data-dec="'+ix+'" aria-label="One less">−</button><span>'+l.qty+'</span><button data-inc="'+ix+'" aria-label="One more">+</button></div>'+
       '<div class="amt">'+money(lineUnit(l)*l.qty)+'</div></div>';
   }).join(""):'<div class="empty">Tap an item to start an order.</div>';
   var c=calc(S.cart);
-  $("sum").innerHTML='<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
-    '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>'+
+  $("sum").innerHTML=(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
+    '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>':'')+
     '<div class="total"><span>TOTAL</span><span>'+money(c.total)+'</span></div>';
-  $("doneBtn").disabled=!S.cart.length;
+  [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length;});
 }
 function addLine(item,mods){
   var sig=item.id+"|"+mods.map(function(x){return x.name;}).join("|");
@@ -273,7 +326,7 @@ function openItem(){
   $("dlg").innerHTML='<h2>Open item</h2><div class="note">For anything not on the menu.</div>'+
     '<label class="f">Price<input id="oPrice" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>'+
     '<label class="f">Name (optional)<input id="oName" placeholder="Open item" autocomplete="off"></label>'+
-    '<label class="c"><input type="checkbox" id="oTax" checked> Charge tax</label>'+
+    '<label class="c"'+(taxOn()?'':' hidden')+'><input type="checkbox" id="oTax" checked> Charge tax</label>'+
     '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="addopen">Add</button></div>';
   openDlg();setTimeout(function(){try{$("oPrice").focus();}catch(e){}},50);
 }
@@ -284,48 +337,88 @@ function addOpen(){
   closeDlg();addLine(it,[]);
 }
 function openDlg(){$("ov").classList.add("on");}
-function closeDlg(){$("ov").classList.remove("on");pick=null;confirmFn=null;}
+function closeDlg(){$("ov").classList.remove("on");pick=null;confirmFn=null;detailKey=null;}
 var confirmFn=null;
 function ask(title,text,yes,fn){
   confirmFn=fn;
   $("dlg").innerHTML='<h2>'+esc(title)+'</h2><p class="note">'+esc(text)+'</p><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn dark" data-act="yes">'+esc(yes)+'</button></div>';
   openDlg();
 }
-function finish(){
-  if(!S.cart.length)return;
-  var c=calc(S.cart);
-  S.orders.push({no:S.seq,ts:Date.now(),lines:S.cart.map(function(l){return {name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};}),sub:c.sub,tax:c.tax,total:c.total,v:false});
-  toast("Order #"+S.seq+" saved · "+money(c.total));
+var pastTs=null;
+function longDate(ts){return new Date(ts).toLocaleString([], {weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});}
+function finish(pay){
+  if(!S.cart.length||!PAY[pay])return;
+  var c=calc(S.cart),who=me(),o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){return {name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};}),sub:c.sub,tax:c.tax,total:c.total,v:false,
+    pay:pay,staff:who?who.name:"",staffId:who?who.id:null};
+  if(pastTs)o.manual=true;
+  S.orders.push(o);
+  toast("Sale #"+S.seq+" saved · "+PAY[pay]+" · "+money(c.total)+(pastTs?" · "+longDate(pastTs):""));
+  if(pastTs){pastTs=null;}
   S.seq++;S.cart=[];save();renderCart();
 }
 
 /* ---------- today ---------- */
 var viewDay=null;
+function shiftDay(k,n){var p=k.split("-");var d=new Date(+p[0],+p[1]-1,+p[2]+n);return dayKey(d.getTime());}
 function renderToday(){
   var today=dayKey(Date.now());
   if(!viewDay)viewDay=today;
-  var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;});
+  var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;}).sort(function(a,b){return a.ts-b.ts;});
   var good=os.filter(function(o){return !o.v;});
-  var t={sub:0,tax:0,total:0};var sold={};
-  good.forEach(function(o){t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
+  var t={sub:0,tax:0,total:0},by={},sold={};
+  good.forEach(function(o){t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
   var names=Object.keys(sold).sort(function(a,b){return sold[b]-sold[a];});
+  var dl2=new Date(viewDay+"T12:00").toLocaleDateString([], {weekday:"long",month:"long",day:"numeric"});
+  function tile(l,v){return '<div class="tile"><small>'+l+'</small><b>'+v+'</b></div>';}
   $("today").innerHTML=
-    '<div class="row"><h2 style="margin:0;flex:1">'+(viewDay===today?"Today":"Day")+'</h2><input type="date" id="dayPick" value="'+esc(viewDay)+'" style="padding:10px;border:1px solid var(--line);border-radius:10px"></div>'+
-    '<div class="tiles"><div class="tile"><small>Orders</small><b>'+good.length+'</b></div><div class="tile"><small>Subtotal</small><b>'+money(t.sub)+'</b></div>'+
-    '<div class="tile"><small>'+esc(S.settings.taxName)+'</small><b>'+money(t.tax)+'</b></div><div class="tile"><small>Total</small><b>'+money(t.total)+'</b></div></div>'+
-    '<div class="row"><button class="btn dark" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
+    '<div class="row"><h2 style="margin:0;flex:1">'+(viewDay===today?"Today":esc(dl2))+'</h2>'+
+      '<div class="navs"><button class="btn" data-day="-1" aria-label="Day before">‹</button><input type="date" id="dayPick" value="'+esc(viewDay)+'" max="'+today+'" style="padding:10px;border:1px solid var(--line);border-radius:10px"><button class="btn" data-day="1" aria-label="Day after"'+(viewDay>=today?" disabled":"")+'>›</button></div></div>'+
+    '<div class="tiles">'+tile("Sales",good.length)+tile("Total",money(t.total))+
+      (t.tax||taxOn()?tile(esc(S.settings.taxName),money(t.tax)):'')+
+      Object.keys(PAY).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+
+      (by.none?tile("Payment not set",money(by.none)):'')+'</div>'+
+    '<div class="row"><button class="btn dark" data-act="addpast">+ Add a past sale</button><button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
-    '<h3>Orders</h3>'+(os.length?'<div class="list">'+os.slice().reverse().map(function(o){
-      return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b><small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small></div><span class="num">'+money(o.total)+'</span>'+
-        '<button class="btn" style="text-decoration:none" data-void="'+o.no+'_'+o.ts+'">'+(o.v?"Undo":"Void")+'</button></div>';
-    }).join("")+'</div>':'<div class="empty">No orders for this day yet.</div>')+
+    '<h3>Sales</h3>'+(os.length?'<div class="list">'+os.slice().reverse().map(function(o){
+      return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b> '+payChip(o.pay)+'<small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small><small>'+(o.staff?esc(o.staff):"")+(o.manual?(o.staff?" · ":"")+"entered later":"")+(o.v?" · voided":"")+'</small></div><span class="num">'+money(o.total)+'</span>'+
+        '<button class="btn" data-detail="'+o.no+'_'+o.ts+'">Details</button></div>';
+    }).join("")+'</div>':'<div class="empty">No sales on this day.</div>')+
     (names.length?'<h3>Items sold</h3><div class="list">'+names.map(function(n){return '<div><div class="grow">'+esc(n)+'</div><span class="num">'+sold[n]+'</span></div>';}).join("")+'</div>':'');
+}
+var detailKey=null;
+function findOrder(k){return S.orders.filter(function(o){return o.no+"_"+o.ts===k;})[0];}
+function openDetail(k){
+  var o=findOrder(k);if(!o)return;detailKey=k;
+  $("dlg").innerHTML='<h2>Sale #'+o.no+'</h2><div class="note">'+esc(longDate(o.ts))+(o.staff?" · "+esc(o.staff):"")+(o.manual?" · entered later":"")+'</div>'+
+    '<div class="list" style="margin:12px 0">'+o.lines.map(function(l){return '<div><div class="grow">'+l.qty+'× '+esc(l.name)+(l.mods.length?'<small>'+esc(l.mods.join(", "))+'</small>':'')+'</div><span class="num">'+money(l.unit*l.qty)+'</span></div>';}).join("")+
+    (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
+    '<div><div class="grow"><b>Total</b></div><span class="num">'+money(o.total)+'</span></div></div>'+
+    '<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>'+
+    '<div class="row"><button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button><span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
+  openDlg();
+}
+function openPast(){
+  var d=new Date(),today=dayKey(d.getTime());
+  $("dlg").innerHTML='<h2>Add a past sale</h2><div class="note">For a sale that happened but wasn\'t entered. Pick when it happened, then tap the items and how they paid, like a normal sale.</div>'+
+    '<label class="f">Date<input type="date" id="pDate" value="'+esc(viewDay||today)+'" max="'+today+'"></label>'+
+    '<label class="f">Time (roughly is fine)<input type="time" id="pTime" value="12:00"></label>'+
+    '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="startpast">Next: pick items</button></div>';
+  openDlg();
+}
+function startPast(){
+  var dv=$("pDate").value,tv=$("pTime").value||"12:00";
+  if(!dv){toast("Pick a date.");return;}
+  var ts=new Date(dv+"T"+tv).getTime();
+  if(!isFinite(ts)){toast("Pick a date and time.");return;}
+  if(ts>Date.now()){toast("That time hasn't happened yet.");return;}
+  if(S.cart.length){toast("Finish or clear the current order first.");return;}
+  pastTs=ts;closeDlg();show("register");
 }
 function csvCell(v){v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function buildCsv(os){
-  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status"]];
+  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later"]];
   os.forEach(function(o){
-    rows.push([o.no,dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK"]);
+    rows.push([o.no,dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":""]);
   });
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n");
 }
@@ -336,7 +429,7 @@ if(window.claude&&typeof window.claude.use==="function"){
 function exportCsv(all){
   var os=all?S.orders:S.orders.filter(function(o){return dayKey(o.ts)===viewDay;});
   if(!os.length){toast("No orders to export.");return;}
-  var text=buildCsv(os),name="broken-milk-"+(all?"all":viewDay)+".csv";
+  var text=buildCsv(os),name="brokn-milk-"+(all?"all":viewDay)+".csv";
   function fallback(){
     $("csvBox").innerHTML='<p class="note">Could not save a file here. Copy the text below into a spreadsheet instead.</p><textarea class="csv" readonly id="csvText"></textarea><div class="row"><button class="btn" data-act="copycsv">Copy</button></div>';
     $("csvText").value=text;
@@ -366,10 +459,10 @@ function textToMods(t){
 function renderMenu(){
   var cs=cats();
   $("menu").innerHTML='<div class="row"><h2 style="margin:0;flex:1">Menu</h2><button class="btn dark" data-act="additem">+ Add item</button></div>'+
-    '<p class="note">These are placeholder items. Tap one to change its name, price or options.</p>'+
+    '<p class="note">Tap Edit to change an item\'s name, price or options.</p>'+
     (cs.length?cs.map(function(c){
       return '<h3>'+esc(c)+'</h3><div class="list">'+S.menu.filter(function(i){return i.cat===c;}).map(function(i){
-        return '<div><div class="grow"><b>'+esc(i.name)+'</b><small>'+(i.tax===false?"No tax":"Taxed")+(i.mods&&i.mods.length?" · "+esc(modsToText(i.mods)):"")+'</small></div><span class="num">'+money(i.price)+'</span><button class="btn" data-edit="'+esc(i.id)+'">Edit</button></div>';
+        return '<div><div class="grow"><b>'+esc(i.name)+'</b><small>'+(taxOn()?(i.tax===false?"No tax":"Taxed")+(i.mods&&i.mods.length?" · ":""):"")+(i.mods&&i.mods.length?esc(modsToText(i.mods)):"")+'</small></div><span class="num">'+money(i.price)+'</span><button class="btn" data-edit="'+esc(i.id)+'">Edit</button></div>';
       }).join("")+'</div>';
     }).join(""):'<div class="empty">No items yet.</div>');
 }
@@ -383,7 +476,7 @@ function openEdit(id){
     '<label class="f">Price<input id="ePrice" inputmode="decimal" value="'+(i.price/100).toFixed(2)+'"></label>'+
     '<label class="f">Category<input id="eCat" value="'+esc(i.cat)+'" list="catList" autocomplete="off"></label><datalist id="catList">'+cats().map(function(c){return '<option value="'+esc(c)+'">';}).join("")+'</datalist>'+
     '<label class="f">Options, separated by commas<input id="eMods" value="'+esc(modsToText(i.mods))+'" placeholder="Oat milk +0.75, Extra shot +1.00" autocomplete="off"></label>'+
-    '<label class="c"><input type="checkbox" id="eTax"'+(i.tax===false?"":" checked")+'> Charge tax on this item</label>'+
+    '<label class="c"'+(taxOn()?'':' hidden')+'><input type="checkbox" id="eTax"'+(i.tax===false?"":" checked")+'> Charge tax on this item</label>'+
     '<div class="row">'+(editing==="new"?"":'<button class="btn danger" data-act="delitem">Delete</button>')+'<span style="flex:1"></span><button class="btn" data-act="close">Cancel</button><button class="btn dark" data-act="saveitem">Save</button></div>';
   openDlg();
 }
@@ -399,10 +492,15 @@ function saveItem(){
 function renderSettings(){
   $("settings").innerHTML='<h2>Settings</h2>'+
     '<label class="f">Shop name<input id="sShop" value="'+esc(S.settings.shop)+'"></label>'+
+    '<h3>Staff</h3><p class="note">Each person signs in with their name and PIN. Sales are saved with who rang them in.</p>'+
+    '<div class="list">'+S.staff.map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div><button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button></div>';}).join("")+'</div>'+
+    '<div class="row"><button class="btn dark" data-act="addstaff">+ Add staff</button></div>'+
+    '<h3>Tax</h3>'+
+    '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
     '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
     '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label>'+
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
-    '<h3>Data</h3><p class="note">The menu and the day\'s orders are kept in this browser on this tablet only. Export the day on the Today tab before closing up. This screen takes no payments and stores no card details.</p>'+
+    '<h3>Data</h3><p class="note">The menu and the day\'s orders are kept in this browser on this tablet only. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
     '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
     '<div class="row"><button class="btn" data-act="backup">Copy backup</button><button class="btn" data-act="restore">Restore from backup</button></div><div id="bkBox"></div>'+
     '<div class="row"><button class="btn" data-act="resetno">Restart order numbers at 1</button><button class="btn danger" data-act="wipeorders">Delete all saved orders</button><button class="btn danger" data-act="resetmenu">Reset menu to placeholders</button></div>';
@@ -426,9 +524,72 @@ function doRestore(){
   if(!o){toast("That doesn't look like a backup. Copy all of it and try again.");return;}
   var n=(o.orders||[]).length;
   ask("Restore this backup?","This device's menu, settings and saved orders will be replaced with the backup ("+o.menu.length+" menu items, "+n+" orders).","Restore",function(){
-    o.orders=o.orders||[];o.cart=[];o.seq=o.seq||1;if(!(o.menuVer>=MENU_VER))o.menuVer=MENU_VER;S=o;save();
+    o.orders=o.orders||[];o.cart=[];o.seq=o.seq||1;if(!(o.menuVer>=MENU_VER))o.menuVer=MENU_VER;var keep=S.curStaff;S=o;S.curStaff=keep;migrate();save();renderLock();
     $("shop").textContent=S.settings.shop;renderSettings();toast("Backup restored");
   });
+}
+
+/* ---------- staff sign-in ---------- */
+var lockSel=null,lockPin="";
+function renderLock(){
+  var who=me(),L=$("lock");
+  $("who").hidden=!who;
+  if(who){$("who").textContent=who.name+" · Sign out";L.classList.remove("on");return;}
+  L.classList.add("on");
+  var b=$("lockbox");
+  if(!S.staff.length){
+    b.innerHTML='<h2>'+esc(S.settings.shop)+'</h2><p class="note">Set up the first staff sign-in. More people can be added later in Settings.</p>'+
+      '<label class="f">Name<input id="nsName" autocomplete="off"></label>'+
+      '<label class="f">PIN (4 to 6 numbers)<input id="nsPin" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
+      '<div class="row"><button class="btn primary" data-act="firststaff">Save and sign in</button></div>';
+    return;
+  }
+  var sel=S.staff.filter(function(x){return x.id===lockSel;})[0];
+  if(!sel){
+    lockSel=null;
+    b.innerHTML='<h2>'+esc(S.settings.shop)+'</h2><p class="note">Who\'s working? Tap your name.</p><div class="staffpick">'+
+      S.staff.map(function(x){return '<button data-signin="'+esc(x.id)+'">'+esc(x.name)+'</button>';}).join("")+'</div>';
+    return;
+  }
+  b.innerHTML='<h2>Hi '+esc(sel.name)+'</h2><p class="note">Enter your PIN.</p><div class="dots" id="dots"></div><div class="keypad">'+
+    [1,2,3,4,5,6,7,8,9].map(function(n){return '<button data-pin="'+n+'">'+n+'</button>';}).join("")+
+    '<button data-pin="back" aria-label="Delete">⌫</button><button data-pin="0">0</button><button class="ok" data-pin="ok">OK</button></div>'+
+    '<div class="row"><button class="btn" data-act="notme">Not '+esc(sel.name)+'?</button></div>';
+  drawDots();
+}
+function drawDots(){var d=$("dots");if(d)d.textContent=lockPin.replace(/./g,"●")||" ";}
+function pinKey(k){
+  var sel=S.staff.filter(function(x){return x.id===lockSel;})[0];if(!sel)return;
+  if(k==="back")lockPin=lockPin.slice(0,-1);
+  else if(k==="ok"){
+    if(pinHash(lockPin)===sel.pinH){S.curStaff=sel.id;lockSel=null;lockPin="";save();renderLock();show("register");toast("Signed in as "+sel.name);return;}
+    lockPin="";toast("Wrong PIN. Try again.");
+  }
+  else if(lockPin.length<6){lockPin+=k;
+    if(lockPin.length>=4&&pinHash(lockPin)===sel.pinH){pinKey("ok");return;}}
+  drawDots();
+}
+function goodPin(p){return /^\d{4,6}$/.test(p);}
+function firstStaff(){
+  var n=$("nsName").value.trim(),p=$("nsPin").value.trim();
+  if(!n){toast("Type a name.");return;}
+  if(!goodPin(p)){toast("PIN must be 4 to 6 numbers.");return;}
+  var x={id:uid(),name:n,pinH:pinHash(p)};S.staff.push(x);S.curStaff=x.id;save();renderLock();show("register");
+}
+var staffEdit=null;
+function openStaff(id){
+  var x=id?S.staff.filter(function(y){return y.id===id;})[0]:null;staffEdit=x?x.id:"new";
+  $("dlg").innerHTML='<h2>'+(x?"New PIN for "+esc(x.name):"Add staff")+'</h2>'+
+    (x?'':'<label class="f">Name<input id="stName" autocomplete="off"></label>')+
+    '<label class="f">PIN (4 to 6 numbers)<input id="stPin" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
+    '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn dark" data-act="savestaff">Save</button></div>';
+  openDlg();
+}
+function saveStaff(){
+  var p=$("stPin").value.trim();if(!goodPin(p)){toast("PIN must be 4 to 6 numbers.");return;}
+  if(staffEdit==="new"){var n=$("stName").value.trim();if(!n){toast("Type a name.");return;}S.staff.push({id:uid(),name:n,pinH:pinHash(p)});}
+  else S.staff.forEach(function(y){if(y.id===staffEdit)y.pinH=pinHash(p);});
+  save();closeDlg();renderSettings();toast("Saved");
 }
 
 /* ---------- events ---------- */
@@ -454,13 +615,30 @@ document.addEventListener("click",function(e){
   if(d.dec!=null){var l=S.cart[+d.dec];l.qty--;if(l.qty<=0)S.cart.splice(+d.dec,1);save();renderCart();return;}
   if(d.mod!=null&&pick){pick.on[d.mod]=!pick.on[d.mod];drawMods();return;}
   if(d.edit){openEdit(d.edit);return;}
-  if(d.void){S.orders.forEach(function(o){if(o.no+"_"+o.ts===d.void)o.v=!o.v;});save();renderToday();return;}
+  if(d.pay){finish(d.pay);return;}
+  if(d.detail){openDetail(d.detail);return;}
+  if(d.repay){var o=findOrder(detailKey);if(o){o.pay=d.repay;save();openDetail(detailKey);renderToday();toast("Changed to "+PAY[d.repay]);}return;}
+  if(d.day){viewDay=shiftDay(viewDay,+d.day);renderToday();return;}
+  if(d.signin){lockSel=d.signin;lockPin="";renderLock();return;}
+  if(d.pin){pinKey(d.pin);return;}
+  if(d.pinfor){openStaff(d.pinfor);return;}
+  if(d.rmstaff){var rs=S.staff.filter(function(y){return y.id===d.rmstaff;})[0];if(!rs)return;
+    if(S.staff.length<2){toast("Add another person before removing the last one.");return;}
+    ask("Remove "+rs.name+"?","They won't be able to sign in. Their past sales keep their name.","Remove",function(){S.staff=S.staff.filter(function(y){return y.id!==rs.id;});if(S.curStaff===rs.id)S.curStaff=null;save();renderLock();renderSettings();});return;}
   switch(d.act){
     case "close":closeDlg();break;
     case "yes":var f=confirmFn;closeDlg();if(f)f();break;
     case "addpick":if(pick){var p=pick;var ms=p.item.mods.filter(function(x,ix){return p.on[ix];}).map(function(x){return {name:x.name,price:x.price};});closeDlg();addLine(p.item,ms);}break;
     case "clear":if(S.cart.length)ask("Clear this order?","Everything in the current order will be removed.","Clear",function(){S.cart=[];save();renderCart();});break;
-    case "done":finish();break;
+    case "signout":ask("Sign out?","The next person signs in with their name and PIN.","Sign out",function(){S.curStaff=null;save();renderLock();});break;
+    case "notme":lockSel=null;lockPin="";renderLock();break;
+    case "firststaff":firstStaff();break;
+    case "addstaff":openStaff(null);break;
+    case "savestaff":saveStaff();break;
+    case "togglevoid":var vo=findOrder(detailKey);if(vo){vo.v=!vo.v;save();openDetail(detailKey);renderToday();}break;
+    case "addpast":openPast();break;
+    case "startpast":startPast();break;
+    case "cancelpast":pastTs=null;renderCart();toast("Past sale cancelled");break;
     case "openitem":openItem();break;
     case "addopen":addOpen();break;
     case "csv":exportCsv(false);break;
@@ -472,6 +650,7 @@ document.addEventListener("click",function(e){
     case "savesettings":
       S.settings.shop=$("sShop").value.trim()||"Register";
       S.settings.taxName=$("sTaxName").value.trim()||"Tax";
+      S.settings.taxOn=$("sTaxOn").checked;
       var r=parseFloat($("sTaxRate").value);S.settings.taxRate=isFinite(r)&&r>=0&&r<100?r:13;
       save();$("shop").textContent=S.settings.shop;renderSettings();toast("Settings saved");break;
     case "backup":showBackup();break;
@@ -487,6 +666,7 @@ document.addEventListener("click",function(e){
 load();save();
 $("shop").textContent=S.settings.shop;
 renderRegister();
+renderLock();
 if(menuUpdated)toast("Menu updated");
 /* Offline copy when hosted on its own site (not inside the Claude link). */
 try{if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!window.claude&&window.top===window)navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}

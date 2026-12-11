@@ -1,4 +1,4 @@
-/* Broken Milk register: lets the page open without Wi-Fi once it has loaded once.
+/* Brokn Milk register: lets the page open without Wi-Fi once it has loaded once.
    Network first, so updates arrive when online; falls back to the saved copy offline.
    Only ever fetches this site's own files. */
 var CACHE="bm-register-v1";

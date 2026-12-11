@@ -40,3 +40,11 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Tax: per-item 13% on/off only; Ontario's $4 prepared-food rule (5% when the whole sale is $4.00 or less) is not built. Ask Kyle.
 
 - MENU_VER 7 (Dec 10): Kyle said to give Kiddie the same mods as the other scoops (Chocolate shot, Caramel shot, Sprinkles), plus the waffle +$2.
+
+## Staff sign-in, payment types, no tax (thread #4, Dec 11)
+- Kyle, Dec 11: the shop's name is spelled "Brokn Milk" (not Broken). Devices with the old saved shop name are renamed on load.
+- Kyle, Dec 11: stop charging tax. New setting settings.taxOn (default false; devices saved before it existed start with tax off). Settings > Tax can turn HST back on; per-item tax flags are kept and used only when it is on.
+- Kyle, Dec 11: staff sign in with name + 4-6 digit PIN (local only; S.staff [{id,name,pinH}], S.curStaff). First run asks for the first staff member. PIN is a light hash, not real security.
+- Kyle, Dec 11: closing a sale is one of four buttons: Debit, Credit, Gift card, Cash (order.pay = debit/credit/gift/cash). Orders also get staff, staffId, and manual:true when entered later. Still no payment processing, no change helper, no receipts.
+- Today tab is now "Sales": any past day (arrows or date), totals by payment type, Details per sale to change payment type or void, and "+ Add a past sale" for back-dated entry (pick date/time, then ring it in as normal).
+- Shop tablet is officially a Samsung Galaxy Tab A11+ 11" (landscape). Tested at 1280x800, 1333x833, 1920x1200, 800x1280 and 400 px phone.
