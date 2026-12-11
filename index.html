@@ -273,7 +273,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out,qty}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out,qty}], cookies:[{name,out,qty}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
    kind ("refund-cancelled" records) and refAmt; staff.sys (Administrative account). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
@@ -420,13 +420,21 @@ function isWafLine(l){return l.mods.some(function(x){return (x.name||x)==="Waffl
 function wafflesLeft(){var f=S.flavours;if(!f||f.day!==dayKey(Date.now())||typeof f.waffles!=="number")return null;return f.waffles-usedToday(isWafLine);}
 /* Pints in stock per flavour (Kyle, Dec 11): pints[i].qty = how many there were today (left + sold today), asked at the start
    of the shift and editable as "left" in the Flavour and item editor. Only counts for the day in S.flavours.day. */
-function isPintLine(name){return function(l){return /pint/i.test(l.name)&&l.mods.some(function(x){return (x.name||x)===name;});};}
-function pintLeft(f){var F=S.flavours;if(!F||F.day!==dayKey(Date.now())||typeof f.qty!=="number")return null;return f.qty-usedToday(isPintLine(f.name));}
+/* Counted items (Kyle, Dec 11): pints and cookies each have flavours with a count left, kept in S.flavours.pints / .cookies.
+   Same tab in the Flavour and item editor, same picker. */
+var KINDS={pint:{label:"Pints",one:"Pint",re:/pint/i,key:"pints",start:["Cookies + Canes","Egg Nog","Palm","Chocolate"],note:"How many pints of each are in the freezer? "},
+  cookie:{label:"Cookies",one:"Cookie",re:/cookie/i,key:"cookies",start:["Dark Chocolate Chip"],startLeft:{"Dark Chocolate Chip":5},note:"How many cookies of each are there? "}};
+function kindOf(i){if(!i||isScoop(i))return null;for(var k in KINDS)if(KINDS[k].re.test(i.name))return k;return null;}
+function kindList(k){var f=S.flavours,K=KINDS[k];return f&&f[K.key]?f[K.key]:K.start.map(function(n){return {name:n,out:false};});}
+function isKindLine(k,name){return function(l){return KINDS[k].re.test(l.name)&&l.mods.some(function(x){return (x.name||x)===name;});};}
+function kindLeft(k,f){var F=S.flavours;if(!F||F.day!==dayKey(Date.now())||typeof f.qty!=="number")return null;return f.qty-usedToday(isKindLine(k,f.name));}
+function isPintLine(name){return isKindLine("pint",name);}
+function pintLeft(f){return kindLeft("pint",f);}
 /* Kyle's flavours on Dec 11, used to fill the lists the first time a device has none. */
 var START_ICE=["Cookies + Canes","Maple Roasted Parsnip","Egg Nog","Cherry Cranberry Sorbet"],START_PINT=["Cookies + Canes","Egg Nog","Palm","Chocolate"];
-function isPint(i){return !!(i&&/pint/i.test(i.name)&&!isScoop(i));}
+function isPint(i){return kindOf(i)==="pint";}
 /* Pint flavours carry over from day to day (S.flavours.pints); ice cream flavours are asked fresh each day. */
-function pintFlavours(){var f=S.flavours;return f&&f.pints?f.pints:START_PINT.map(function(n){return {name:n,out:false};});}
+function pintFlavours(){return kindList("pint");}
 /* Waffle cone history (Kyle, Dec 11): S.waffleLog {"YYYY-MM-DD": made}. The waffle question shows what was made the same
    weekday last week and yesterday (and how many sold), and fills in a starting guess. */
 var WDAY=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
@@ -472,9 +480,9 @@ function scoopAdd(){
   i.mods.forEach(function(x,ix){if(pick.on[ix]&&!/waffle/i.test(x.name))ms.push({name:x.name,price:x.price});});
   closeDlg();addLine(i,ms);
 }
-function openPint(item){pick={item:item,pint:true,fl:null};drawPint();openDlg();}
+function openPint(item,k){pick={item:item,kind:k||"pint",fl:null};drawPint();openDlg();}
 function drawPint(){
-  $("dlg").innerHTML='<h2>'+esc(pick.item.name)+'</h2><h3>Pint flavour</h3><div class="mods">'+pintFlavours().map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-pfl="'+ix+'" class="'+(pick.fl===ix?"on":"")+'">'+esc(f.name)+(function(){var pl=pintLeft(f);return pl==null?'':'<small class="'+(pl<=0?'none':'')+'">'+(pl>0?pl+' left':'None left')+'</small>';})()+'</button>';}).join("")+'</div>'+
+  $("dlg").innerHTML='<h2>'+esc(pick.item.name)+'</h2><h3>'+KINDS[pick.kind].one+' flavour</h3><div class="mods">'+kindList(pick.kind).map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-pfl="'+ix+'" class="'+(pick.fl===ix?"on":"")+'">'+esc(f.name)+(function(){var pl=kindLeft(pick.kind,f);return pl==null?'':'<small class="'+(pl<=0?'none':'')+'">'+(pl>0?pl+' left':'None left')+'</small>';})()+'</button>';}).join("")+'</div>'+
     '<div class="row"><button class="btn" data-act="close">Cancel</button></div>';
 }
 /* ---------- flavours of the day (Kyle, Dec 11) ----------
@@ -491,29 +499,31 @@ function openFlavours(setup){
   var cur=todayFlavours();
 
   var wh=wafHint();
-  var ps=m(pintFlavours()).map(function(f){var l=pintLeft(f);
-    if(l==null&&typeof f.qty==="number"&&S.flavours){var pd=S.flavours.day,sold=0;S.orders.forEach(function(o){if(!o.v&&dayKey(o.ts)===pd)o.lines.forEach(function(ln){if(isPintLine(f.name)(ln))sold+=ln.qty;});});l=Math.max(0,f.qty-sold);}
-    f.left=l==null?"":String(Math.max(0,l));delete f.qty;return f;});
-  fe={wh:wh,tab:"ice",other:{set:ps,drafts:[""]},waffles:!setup&&wafflesLeft()!=null?String(Math.max(0,wafflesLeft())):(setup&&wh.guess!=null?String(wh.guess):""),setup:setup,set:setup?(S.flavours?[]:START_ICE.map(function(n){return {name:n,out:false};})):m(cur),drafts:setup?(S.flavours?["",""]:[""]):[""],focus:setup?0:null,edit:null,rm:null,reset:false};
+  var tabs={};Object.keys(KINDS).forEach(function(k){var K=KINDS[k],had=!!(S.flavours&&S.flavours[K.key]);
+    tabs[k]={set:m(kindList(k)).map(function(f){var l=kindLeft(k,f);
+      if(l==null&&typeof f.qty==="number"&&S.flavours){var pd=S.flavours.day,sold=0;S.orders.forEach(function(o){if(!o.v&&dayKey(o.ts)===pd)o.lines.forEach(function(ln){if(isKindLine(k,f.name)(ln))sold+=ln.qty;});});l=Math.max(0,f.qty-sold);}
+      if(l==null&&!had&&K.startLeft&&K.startLeft[f.name]!=null)l=K.startLeft[f.name];
+      f.left=l==null?"":String(Math.max(0,l));delete f.qty;return f;}),drafts:[""]};});
+  fe={wh:wh,tab:"ice",tabs:tabs,waffles:!setup&&wafflesLeft()!=null?String(Math.max(0,wafflesLeft())):(setup&&wh.guess!=null?String(wh.guess):""),setup:setup,set:setup?(S.flavours?[]:START_ICE.map(function(n){return {name:n,out:false};})):m(cur),drafts:setup?(S.flavours?["",""]:[""]):[""],focus:setup?0:null,edit:null,rm:null,reset:false};
   drawFlavours();openDlg();
 }
 function drawFlavours(){
   var y=fe.tab==="ice"&&S.flavours&&S.flavours.day!==dayKey(Date.now())?S.flavours.list:[];
-  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour and item editor')+'</h2><div class="ftabs"><button data-ftab="ice" class="'+(fe.tab==="ice"?"on":"")+'">Ice cream</button><button data-ftab="pint" class="'+(fe.tab==="pint"?"on":"")+'">Pints</button></div><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, 86 when it runs out, X to remove.')+'</div><div class="flv">';
+  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour and item editor')+'</h2><div class="ftabs"><button data-ftab="ice" class="'+(fe.tab==="ice"?"on":"")+'">Ice cream</button>'+Object.keys(KINDS).map(function(k){return '<button data-ftab="'+k+'" class="'+(fe.tab===k?"on":"")+'">'+KINDS[k].label+'</button>';}).join("")+'</div><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, 86 when it runs out, X to remove.')+'</div><div class="flv">';
   fe.set.forEach(function(f,ix){
     if(fe.edit===ix){h+='<div class="fl"><input class="fin" data-fedit="'+ix+'" value="'+esc(f.name)+'" autocomplete="off"><button class="btn" data-act="feok">OK</button></div>';return;}
     if(fe.rm===ix){h+='<div class="fl ask"><span>Remove <b>'+esc(f.name)+'</b>?</span><button class="btn" data-act="fermno">Keep</button><button class="btn danger" data-act="fermyes">Remove</button></div>';return;}
     h+='<div class="fl'+(f.out?' out':'')+'"><button class="fname" data-fname="'+ix+'">'+esc(f.name)+(f.out?' <small>All out</small>':'')+'</button>'+
-      (fe.tab==="pint"?'<label class="pq"><input data-pq="'+ix+'" inputmode="numeric" placeholder="0" value="'+esc(f.left||"")+'" autocomplete="off"><span>left</span></label>':'')+
+      (fe.tab!=="ice"?'<label class="pq"><input data-pq="'+ix+'" inputmode="numeric" placeholder="0" value="'+esc(f.left||"")+'" autocomplete="off"><span>left</span></label>':'')+
       (fe.setup&&fe.tab==="ice"?'':'<button class="btn f86" data-f86="'+ix+'">'+(f.out?'Back in':'86')+'</button>')+'<button class="btn fx" data-frm="'+ix+'" aria-label="Remove">✕</button></div>';
   });
   fe.drafts.forEach(function(d,ix){h+='<div class="fl"><input class="fin" data-fdraft="'+ix+'" value="'+esc(d)+'" placeholder="'+(fe.set.length+ix===0?'e.g. Chocolate':'Next flavour')+'" autocomplete="off"></div>';});
   h+='</div>'+(fe.tab==="ice"?(fe.setup&&fe.wh.html?'<div class="wafh">'+fe.wh.html+'</div>':'')+(fe.setup?'<label class="f">How many waffle cones did you make today?'+(fe.wh.guess!=null?' <small>(filled in from before, change it if needed)</small>':'')+'<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>':
       '<div class="wafleft">There are <input id="feWaf" inputmode="numeric" placeholder="0" value="'+esc(fe.waffles)+'" autocomplete="off"> waffle cones left</div>'):
-    '<div class="note">'+(fe.setup?'How many pints of each are in the freezer? ':'')+'Pint flavours stay the same day to day until you change them.</div>');
+    '<div class="note">'+(fe.setup?KINDS[fe.tab].note:'')+KINDS[fe.tab].one+' flavours stay the same day to day until you change them.</div>');
   if(fe.reset)h+='<div class="fl ask"><span>Clear every flavour for today?</span><button class="btn" data-act="feresetno">Cancel</button><button class="btn danger" data-act="feresetyes">Reset all</button></div>';
   h+='<div class="row">'+(fe.setup&&y.length&&!fe.set.length?'<button class="btn" data-act="feyday">Use yesterday\'s</button>':'')+
-    (!fe.setup&&fe.set.length&&!fe.reset?'<button class="btn danger" data-act="fereset">Reset all '+(fe.tab==="ice"?"flavours":"pint flavours")+'</button>':'')+
+    (!fe.setup&&fe.set.length&&!fe.reset?'<button class="btn danger" data-act="fereset">Reset all '+(fe.tab==="ice"?"flavours":KINDS[fe.tab].one.toLowerCase()+" flavours")+'</button>':'')+
     '<span style="flex:1"></span>'+(fe.setup?'<button class="btn" data-act="feskip">Not now</button>':'')+'<button class="btn primary" data-act="fedone">Done</button></div>';
   $("dlg").innerHTML=h;
   if(fe.focus!=null){var el=document.querySelector('[data-fdraft="'+fe.focus+'"]');if(el){el.focus();var L=el.value.length;try{el.setSelectionRange(L,L);}catch(e){}}}
@@ -534,21 +544,21 @@ function feInput(ix,val){
   var others=fe.drafts.some(function(d,j){return j!==ix&&d.trim();}),last=ix===fe.drafts.length-1;
   if(val.trim()&&(others||last)){feCommit(ix);drawFlavours();}
 }
-function feTab(t){if(t===fe.tab)return;if(fe.edit!=null)feEditSave();feCommit(-1);var cur={set:fe.set,drafts:fe.drafts};fe.set=fe.other.set;fe.drafts=fe.other.drafts;fe.other=cur;fe.tab=t;fe.rm=null;fe.reset=false;fe.focus=null;}
+function feTab(t){if(t===fe.tab)return;if(fe.edit!=null)feEditSave();feCommit(-1);fe.tabs[fe.tab]={set:fe.set,drafts:fe.drafts};fe.set=fe.tabs[t].set;fe.drafts=fe.tabs[t].drafts;fe.tab=t;fe.rm=null;fe.reset=false;fe.focus=null;}
 function feEditSave(){var el=document.querySelector("[data-fedit]");if(el){var t=el.value.trim();if(t)fe.set[fe.edit].name=t;}fe.edit=null;}
 function feDone(){
   if(fe.edit!=null)feEditSave();
   feCommit(-1);
-  if(fe.tab==="pint")feTab("ice");
+  if(fe.tab!=="ice")feTab("ice");
   if(fe.setup&&!fe.set.length){toast("Type at least one ice cream flavour, or tap Not now.");drawFlavours();return;}
   var wv=String(fe.waffles).trim(),wn=wv===""?null:parseInt(wv,10);
   if(wv!==""&&!(wn>=0&&wn<1000)){toast("Type the waffle cones as a number.");drawFlavours();return;}
-  var bad=false,pints=fe.other.set.map(function(f){var o={name:f.name,out:!!f.out},v=String(f.left==null?"":f.left).trim();
-    if(v!==""){var q=parseInt(v,10);if(!(q>=0&&q<1000))bad=true;else o.qty=q+usedToday(isPintLine(f.name));}return o;});
-  if(bad){toast("Type pint counts as numbers.");drawFlavours();return;}
+  var bad=false,lists={};Object.keys(KINDS).forEach(function(k){lists[KINDS[k].key]=fe.tabs[k].set.map(function(f){var o={name:f.name,out:!!f.out},v=String(f.left==null?"":f.left).trim();
+    if(v!==""){var q=parseInt(v,10);if(!(q>=0&&q<1000))bad=true;else o.qty=q+usedToday(isKindLine(k,f.name));}return o;});});
+  if(bad){toast("Type the counts as numbers.");drawFlavours();return;}
   if(wn!=null&&!fe.setup)wn+=usedToday(isWafLine);
   var oldW=S.flavours&&S.flavours.day===dayKey(Date.now())&&typeof S.flavours.waffles==="number"?S.flavours.waffles:null;if(wn==null)wn=oldW;
-  S.flavours={day:dayKey(Date.now()),list:fe.set,pints:pints};if(wn!=null){S.flavours.waffles=wn;S.waffleLog=S.waffleLog||{};S.waffleLog[S.flavours.day]=wn;}save();fe=null;closeDlg();toast("Flavours saved");
+  S.flavours={day:dayKey(Date.now()),list:fe.set,pints:lists.pints,cookies:lists.cookies};if(wn!=null){S.flavours.waffles=wn;S.waffleLog=S.waffleLog||{};S.waffleLog[S.flavours.day]=wn;}save();fe=null;closeDlg();toast("Flavours saved");
 }
 function openItem(){
   $("dlg").innerHTML='<h2>Open item</h2><div class="note">For anything not on the menu.</div>'+
@@ -910,7 +920,7 @@ document.addEventListener("click",function(e){
   var d=t.dataset;
   if(d.tab){show(d.tab);return;}
   if(d.cat!=null){curCat=d.cat;renderRegister();return;}
-  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(isScoop(it))openScoop(it);else if(isPint(it)&&pintFlavours().some(function(f){return !f.out;}))openPint(it);else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
+  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(isScoop(it))openScoop(it);else if(kindOf(it)&&kindList(kindOf(it)).some(function(f){return !f.out;}))openPint(it,kindOf(it));else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
   if(d.inc!=null){S.cart[+d.inc].qty++;save();renderCart();return;}
   if(d.dec!=null){var l=S.cart[+d.dec];l.qty--;if(l.qty<=0)S.cart.splice(+d.dec,1);save();renderCart();return;}
   /* Flavour and cone are single choice: a tap picks it and moves on (Kyle, Dec 11). */
@@ -918,7 +928,7 @@ document.addEventListener("click",function(e){
   if(d.scone&&pick){pick.cone=d.scone;pick.step=3;drawScoop();return;}
   if(d.smod!=null&&pick){pick.on[d.smod]=!pick.on[d.smod];drawScoop();return;}
   if(fe&&d.ftab){feTab(d.ftab);drawFlavours();return;}
-  if(d.pfl!=null&&pick){var pi0=pick.item,pf0=pintFlavours()[+d.pfl];closeDlg();addLine(pi0,[{name:pf0.name,price:0}]);return;}
+  if(d.pfl!=null&&pick){var pi0=pick.item,pf0=kindList(pick.kind)[+d.pfl];closeDlg();addLine(pi0,[{name:pf0.name,price:0}]);return;}
   if(fe&&d.fname!=null){if(fe.edit!=null)feEditSave();fe.edit=+d.fname;fe.rm=null;fe.focus=null;drawFlavours();return;}
   if(fe&&d.frm!=null){fe.rm=+d.frm;fe.edit=null;fe.focus=null;drawFlavours();return;}
   if(fe&&d.f86!=null){var f8=fe.set[+d.f86];f8.out=!f8.out;fe.focus=null;drawFlavours();return;}
@@ -943,7 +953,7 @@ document.addEventListener("click",function(e){
     case "snext":scoopNext();break;
     case "sback":pick.step--;if(pick.step===1&&!todayFlavours().length)pick.step=2;drawScoop();break;
     case "sadd":scoopAdd();break;
-    case "padd":if(pick.fl==null){toast("Pick a flavour.");break;}var pi=pick.item,pf=pintFlavours()[pick.fl];closeDlg();addLine(pi,[{name:pf.name,price:0}]);break;
+    case "padd":if(pick.fl==null){toast("Pick a flavour.");break;}var pi=pick.item,pf=kindList(pick.kind)[pick.fl];closeDlg();addLine(pi,[{name:pf.name,price:0}]);break;
     case "flavours":openFlavours(false);break;
     case "feok":feEditSave();drawFlavours();break;
     case "fermno":fe.rm=null;drawFlavours();break;
