@@ -78,3 +78,10 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Times are 12-hour ("3:06 PM") whatever the tablet's language. Dates read "Dec 11, 2026 3:06 PM".
 - Sale numbers shown follow the sale's time (past sales entered later slot into place). The saved o.no is unchanged and still used as the sale's id.
 - New optional order field card4: last 4 card digits typed by an owner in Details (exactly 4 digits, never more). Shown as "**** 1945"; also a Card column in the CSV.
+
+## Void with PIN, remove, cancelled refunds, Administrative account (thread #5, Dec 11)
+- Kyle, Dec 11: anyone signed in can void a sale, but must type their own PIN (saved as voidBy, voidTs). Undo void is owners only.
+- "Remove transaction" shows only on voided sales and needs an owner's PIN (Tiffany, Daniel or Administrative). It deletes that sale from the tablet.
+- "+ Cancelled refund" on the Sales tab (owners): records a card machine "Refund cancelled" line (date, time, amount). Saved with kind "refund-cancelled", refAmt, total 0; never counted in totals or sale numbers; shows a REFUND CANCELLED badge.
+- Administrative account for Kyle: staff.sys true, admin true, name "Administrative". Added in Settings > Staff > "+ Administrative account" (only one). Shows small at the bottom of the sign-in screen. PIN set on the tablet only.
+- Kyle's two missing Dec 10 card machine lines are entered on the tablet by hand (Add a past sale with Open item, and Cancelled refund), never in the repo.
