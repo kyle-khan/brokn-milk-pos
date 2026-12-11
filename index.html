@@ -159,6 +159,13 @@ label.c input{width:24px;height:24px}
 .pay button:disabled{opacity:.35}
 .pay button:active{transform:scale(.97)}
 .p-debit{background:#1d5fa8}.p-credit{background:#6b3fa0}.p-gift{background:#b5562b}.p-cash{background:#1d7a4f}
+.p-voucher{background:#1f2328;grid-column:1/-1}.pay button.p-voucher{min-height:52px}
+.vlist{display:flex;flex-direction:column;gap:6px;margin:8px 0}.vlist>div{display:flex;align-items:center;gap:10px;background:var(--chip);border-radius:10px;padding:8px 12px}.vlist .grow{flex:1}.vlist small{display:block;opacity:.7}
+.vbig{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.vbig button{min-height:84px;border-radius:12px;font-weight:800;font-size:18px;border:2px solid #1f2328}.vbig .vw{background:#fff;color:#1f2328}.vbig .vb{background:#1f2328;color:#fff}
+.vplus{min-height:52px;width:100%;border:2px dashed var(--line);border-radius:12px;font-size:26px;font-weight:800;background:transparent}
+.sns{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin:8px 0}.sns button{min-height:50px;border-radius:10px;background:var(--chip);font-weight:800;font-size:17px}.sns button.wide{grid-column:span 2;font-size:14px}
+.vtr{font-size:15px;line-height:1.5}.vtr b{font-weight:800}.vtr .snl{font-family:ui-monospace,monospace;font-size:14px;word-break:break-word}
+.item.colored[data-vk="pint"]{border:2px solid #1f2328}
 .cart h2 .clr{color:var(--bad);font-weight:700;padding:0 4px}
 .who{background:rgba(255,255,255,.14);color:#fff;padding:8px 14px;border-radius:10px;font-weight:600;min-height:44px;white-space:nowrap}
 .banner{background:#fde8d7;color:#6b2f0e;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:600}
@@ -210,6 +217,7 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
         <button class="p-credit" data-pay="credit">Credit</button>
         <button class="p-gift" data-pay="gift">Gift card</button>
         <button class="p-cash" data-pay="cash">Cash</button>
+        <button class="p-voucher" data-pay="voucher">Vouchers</button>
       </div>
     </aside>
   </section>
@@ -253,12 +261,14 @@ function defaults(){
     ["Retail","Chupa Chups Sucker",25,null,"#ffffff","#7ee07c"],["Retail","Peanuts",225,null,"#ffffff","#e5ba9c"],["Retail","Soccer suckers",175,null,"#ffffff","#107c0d"],
     ["Retail","Gum Tape",350,null,"#ffffff","#e592e1"],["Retail","Toxic Waste",325,null,"#ffffff","#fa8072"],["Retail","Tomatoes",750,null,"#ffffff","#f41d5d"],
     ["Retail","Rap Snacks",200,null,"#ffffff","#2f4f4f"],["Retail","Grilled Peppers",1250,null,"#ffffff","#546b2f"],["Retail","Rapini",1125,null,"#ffffff","#00ffff"],
-    ["Retail","Ramen",265,null,"#ffffff","#8fbc8f"],["Retail","Hamburger",150,null,"#ffffff","#ff9f7a"]
+    ["Retail","Ramen",265,null,"#ffffff","#8fbc8f"],["Retail","Hamburger",150,null,"#ffffff","#ff9f7a"],
+    /* Vouchers (Kyle, Dec 11): selling one adds it to the order like any item. r[6] = voucher kind. */
+    ["Vouchers","Free pint",1750,null,"#000000","#ffffff","pint"],["Vouchers","Free ice cream + waffle cone",850,null,"#ffffff","#000000","cone"]
   ];
   return {
     settings:{shop:"Brokn Milk",taxName:"HST",taxRate:13,taxOn:false},
-    menu:raw.map(function(r){var o={id:uid(),cat:r[0],name:r[1],price:r[2],tax:true,mods:r[3]?m(r[3]):[]};if(r[5]){o.fg=r[4];o.bg=r[5];}return o;}),
-    catColors:{Food:"#a52a2a",Beverage:"#20b2aa",Retail:"#d8bfd8"},
+    menu:raw.map(function(r){var o={id:uid(),cat:r[0],name:r[1],price:r[2],tax:true,mods:r[3]?m(r[3]):[]};if(r[5]){o.fg=r[4];o.bg=r[5];}if(r[6])o.voucher=r[6];return o;}),
+    catColors:{Food:"#a52a2a",Beverage:"#20b2aa",Retail:"#d8bfd8",Vouchers:"#1f2328"},
     menuVer:MENU_VER,
     orders:[],seq:1,cart:[],staff:[],curStaff:null
   };
@@ -274,7 +284,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out,qty}], cookies:[{name,out,qty}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
+/* Fields added after v1 (Dec 11): vouchers, cartV, per order vouchers [{k, sn, amt}] and vCredit, per line vk, menu item voucher, settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out,qty}], cookies:[{name,out,qty}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
    kind ("refund-cancelled" records) and refAmt; staff.sys (Administrative account). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
@@ -295,7 +305,16 @@ function migrate(){
   /* Card machine fees, feesV 4 (Dec 11, from the shop machine's receipts): credit 2.49% + 10c, debit (Interac) no fee. */
   if(!(S.settings.feesV>=4)){S.settings.fees={credit:{pct:2.49,fixed:10},debit:{pct:0,fixed:0}};S.settings.feesV=4;}
   if(typeof S.settings.termTax!=="number")S.settings.termTax=13;
+  /* Vouchers (Kyle, Dec 11): S.vouchers = {pintMade, pintBefore (sold before the register tracked them), setTs,
+     coneMade, cone: {"001": "in" | "donated"}}. Sold and redeemed come from the saved sales, so a void puts them back.
+     The two voucher items are added to the menu once, after Retail, without touching the rest of the menu. */
+  if(!S.vouchers){var sn={};for(var vi=1;vi<=50;vi++)sn[pad3(vi)]=(vi>=32||vi===14||vi===21)?"in":"donated";
+    S.vouchers={pintMade:30,pintBefore:4,coneMade:50,cone:sn,setTs:Date.now()};
+    if(!S.menu.some(function(i){return i.voucher;}))defaults().menu.forEach(function(i){if(i.voucher)S.menu.push(i);});
+    S.catColors=S.catColors||{};if(!S.catColors.Vouchers)S.catColors.Vouchers="#1f2328";}
+  S.cartV=S.cartV||[];
 }
+function pad3(n){return ("00"+n).slice(-3);}
 /* What the card machine adds on top of the menu total, for the saved sale only (the register screen shows the plain total).
    Matches the shop's GoDaddy/Freepay machine: fee = pct of the bill rounded to the cent + fixed cents (credit and debit;
    none for cash or gift card), then HST on bill + fee, rounded down to the cent. Checked against the machine's
@@ -320,7 +339,7 @@ function owners(){return S.staff.filter(function(x){return x.admin;});}
 /* Not real security: a PIN only keeps casual hands off. Stored hashed so it isn't readable in a backup. */
 var ADMIN_PINH="daef62b4";
 function pinHash(pin){var h=2166136261;pin="bm-pin:"+pin;for(var i=0;i<pin.length;i++){h^=pin.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(16);}
-var PAY={debit:"Debit",credit:"Credit",gift:"Gift card",cash:"Cash"};
+var PAY={debit:"Debit",credit:"Credit",gift:"Gift card",cash:"Cash",voucher:"Vouchers"};
 function payChip(p){return PAY[p]?'<span class="chip p-'+p+'">'+PAY[p]+'</span>':'<span class="chip p-none">Not set</span>';}
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(S));storageOk=true;}catch(e){storageOk=false;}
@@ -358,14 +377,19 @@ function renderRegister(){
   var cc=S.catColors||{};
   $("cats").innerHTML=cs.concat(["All"]).map(function(c){var k=cc[c]&&/^#[0-9a-f]{3,8}$/i.test(cc[c])?' style="background:'+cc[c]+';color:#fff"':'';return '<button data-cat="'+esc(c)+'" class="'+(c===curCat?"on":"")+'"'+k+'>'+esc(c)+'</button>';}).join("")+
     (S.menu.some(isScoop)?'<span class="catgap"></span><button class="flavbtn" data-act="flavours">Flavour and item editor</button>':'');
+  renderGrid();
+  renderCart();
+}
+function renderGrid(){
   var items=S.menu.filter(function(i){return curCat==="All"||i.cat===curCat;});
   var hex=/^#[0-9a-f]{3,8}$/i;
   $("grid").innerHTML='<button class="item open" data-act="openitem"><b>Open item</b><span>Type a price</span></button>'+
+  (curCat==="Vouchers"?'<button class="item open" data-act="vtrack"><b>Voucher tracker</b><span>What\'s left, numbers, history</span></button>':'')+
   (items.length?items.map(function(i){
     var st=i.bg&&hex.test(i.bg)?' colored" style="background:'+i.bg+';color:'+(hex.test(i.fg||"")?i.fg:"#fff"):'';
-    return '<button class="item'+st+'" data-item="'+esc(i.id)+'"><b>'+esc(i.name)+'</b><span>'+money(i.price)+(i.mods&&i.mods.length?' <small>+ options</small>':'')+'</span></button>';
+    var vl=i.voucher==="pint"?vPintLeft():i.voucher==="cone"?vConeIn().length:null;
+    return '<button class="item'+st+'" data-item="'+esc(i.id)+'"'+(i.voucher?' data-vk="'+esc(i.voucher)+'"':'')+'><b>'+esc(i.name)+'</b><span>'+money(i.price)+(i.mods&&i.mods.length?' <small>+ options</small>':'')+(vl!=null?' <small>· '+(vl>0?vl+' left':'none left')+'</small>':'')+'</span></button>';
   }).join(""):'<div class="empty">No items yet. Add some on the Menu tab.</div>');
-  renderCart();
 }
 function renderCart(){
   $("orderNo").textContent="#"+(S.orders.filter(function(o){return !isRec(o)&&(!pastTs||o.ts<=pastTs);}).length+1);
@@ -377,8 +401,10 @@ function renderCart(){
       '<div class="qty"><button data-dec="'+ix+'" aria-label="One less">−</button><span>'+l.qty+'</span><button data-inc="'+ix+'" aria-label="One more">+</button></div>'+
       '<div class="amt">'+money(lineUnit(l)*l.qty)+'</div></div>';
   }).join(""):'<div class="empty">Tap an item to start an order.</div>';
-  var c=calc(S.cart);
-  $("sum").innerHTML=(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
+  if(!S.cart.length&&S.cartV.length)S.cartV=[];
+  if(S.menu.some(function(i){return i.voucher&&(curCat==="All"||i.cat===curCat);}))renderGrid();
+  var c0=calc(S.cart),va=vAlloc(S.cart,S.cartV),c={sub:c0.sub,tax:c0.tax,total:c0.total-va.total};
+  $("sum").innerHTML=(S.cartV.length?'<div><span>Order</span><span>'+money(c0.total)+'</span></div>'+S.cartV.map(function(v,ix){return '<div class="vrow"><span>'+esc(vName(v))+'</span><span>−'+money(va.amts[ix])+'</span></div>';}).join(""):'')+(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
     '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>':'')+
     '<div class="total"><span>Enter into terminal</span><span>'+money(c.total)+'</span></div>'+
     /* What the customer will pay on the card machine (Kyle, Dec 11). Same maths as the saved sale (termCalc). */
@@ -387,13 +413,14 @@ function renderCart(){
       return '<div class="pays"><span>Credit</span><span>'+money(c.total+cr.fee+cr.hst)+'</span></div>'+
         (dbT===caT?'<div class="pays"><span>Debit/cash</span><span>'+money(c.total)+' + tax ('+money(caT)+')</span></div>':
           '<div class="pays"><span>Debit</span><span>'+money(dbT)+'</span></div><div class="pays"><span>Cash</span><span>'+money(c.total)+' + tax ('+money(caT)+')</span></div>');})():'');
-  [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length;});
+  /* When vouchers cover the whole order, only the Vouchers button can save it. */
+  [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length||(S.cartV.length&&c.total<=0&&b.dataset.pay!=="voucher");});
 }
 function addLine(item,mods){
   var sig=item.id+"|"+mods.map(function(x){return x.name;}).join("|");
   var ex=S.cart.filter(function(l){return l.sig===sig;})[0];
   if(ex)ex.qty++;
-  else S.cart.push({sig:sig,name:item.name,price:item.price,tax:item.tax!==false,qty:1,mods:mods});
+  else{var nl={sig:sig,name:item.name,price:item.price,tax:item.tax!==false,qty:1,mods:mods};if(item.voucher)nl.vk=item.voucher;S.cart.push(nl);}
   save();renderCart();
   var el=$("lines");el.scrollTop=el.scrollHeight;
 }
@@ -425,7 +452,7 @@ function wafflesLeft(){var f=S.flavours;if(!f||f.day!==dayKey(Date.now())||typeo
    Same tab in the Flavour and item editor, same picker. */
 var KINDS={pint:{label:"Pints",one:"Pint",re:/pint/i,key:"pints",start:["Cookies + Canes","Egg Nog","Palm","Chocolate"],note:"How many pints of each are in the freezer? "},
   cookie:{label:"Cookies",one:"Cookie",re:/cookie/i,key:"cookies",start:["Dark Chocolate Chip"],startLeft:{"Dark Chocolate Chip":5},note:"How many cookies of each are there? "}};
-function kindOf(i){if(!i||isScoop(i))return null;for(var k in KINDS)if(KINDS[k].re.test(i.name))return k;return null;}
+function kindOf(i){if(!i||i.voucher||isScoop(i))return null;for(var k in KINDS)if(KINDS[k].re.test(i.name))return k;return null;}
 function kindList(k){var f=S.flavours,K=KINDS[k];return f&&f[K.key]?f[K.key]:K.start.map(function(n){return {name:n,out:false};});}
 function isKindLine(k,name){return function(l){return KINDS[k].re.test(l.name)&&l.mods.some(function(x){return (x.name||x)===name;});};}
 function kindLeft(k,f){var F=S.flavours;if(!F||F.day!==dayKey(Date.now())||typeof f.qty!=="number")return null;return f.qty-usedToday(isKindLine(k,f.name));}
@@ -485,6 +512,95 @@ function openPint(item,k){pick={item:item,kind:k||"pint",fl:null};drawPint();ope
 function drawPint(){
   $("dlg").innerHTML='<h2>'+esc(pick.item.name)+'</h2><h3>'+KINDS[pick.kind].one+' flavour</h3><div class="mods">'+kindList(pick.kind).map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-pfl="'+ix+'" class="'+(pick.fl===ix?"on":"")+'">'+esc(f.name)+(function(){var pl=kindLeft(pick.kind,f);return pl==null?'':'<small class="'+(pl<=0?'none':'')+'">'+(pl>0?pl+' left':'None left')+'</small>';})()+'</button>';}).join("")+'</div>'+
     '<div class="row"><button class="btn" data-act="close">Cancel</button></div>';
+}
+/* ---------- vouchers (Kyle, Dec 11) ----------
+   Two kinds. Free pint: 30 made, not numbered, 4 sold before the register tracked them. Free ice cream + waffle cone:
+   numbered 001-050; 014, 021 and 032-050 were in the shop, the rest out as donations (S.vouchers.cone).
+   Selling one: tap it on the Vouchers tab (a numbered one asks which number). Taking one: the Vouchers pay button.
+   What a voucher covers on the order:
+   - Free pint: one pint on the order (its full price).
+   - Ice cream + waffle cone: one scoop item, up to a single scoop's price (the "Single" item), plus the waffle cone
+     if they chose one. Cup, sugar cone or cup + cone: the scoop only. A bigger size pays the difference; shots are not covered. */
+var VNAME={pint:"Free pint",cone:"Free ice cream + waffle cone"};
+function vName(v){return VNAME[v.k]+(v.k==="cone"?(v.sn?" #"+v.sn:" (no number)"):"");}
+function mName(x){return x&&x.name!=null?x.name:x;}
+function liveOrders(){return S.orders.filter(function(o){return !o.v&&!isRec(o);});}
+function vPintSold(){var n=0;liveOrders().forEach(function(o){o.lines.forEach(function(l){if(l.vk==="pint")n+=l.qty;});});return n;}
+function vPintLeft(){var V=S.vouchers,n=V.pintMade-V.pintBefore-vPintSold();S.cart.forEach(function(l){if(l.vk==="pint")n-=l.qty;});return n;}
+/* Each number: st "in" (in the shop) or "donated", plus sold {ts} and red {ts} from the saved sales. */
+function vCone(){
+  var m={},C=S.vouchers.cone;Object.keys(C).sort().forEach(function(k){m[k]={sn:k,st:C[k]};});
+  liveOrders().forEach(function(o){
+    o.lines.forEach(function(l){if(l.vk==="cone")l.mods.forEach(function(x){var k=String(mName(x)).replace(/^#/,"");if(m[k])m[k].sold=o.ts;});});
+    (o.vouchers||[]).forEach(function(v){if(v.k==="cone"&&v.sn&&m[v.sn])m[v.sn].red=o.ts;});
+  });
+  return m;
+}
+function vInCart(sn){return S.cart.some(function(l){return l.vk==="cone"&&l.mods.some(function(x){return mName(x)==="#"+sn;});});}
+function vConeIn(){var m=vCone();return Object.keys(m).filter(function(k){var c=m[k];return c.st==="in"&&!c.sold&&!c.red&&!vInCart(k);});}
+/* Numbers someone could be handing in: out as donations or sold, and not handed in yet. */
+function vConeOut(){var m=vCone();return Object.keys(m).filter(function(k){var c=m[k];return (c.st!=="in"||c.sold)&&!c.red&&!S.cartV.some(function(v){return v.sn===k;});});}
+function scoopBase(){var s=S.menu.filter(function(i){return isScoop(i)&&/^single$/i.test(i.name);})[0];return s?s.price:650;}
+var CONES=/^(Cup|Sugar cone|Cup \+ cone|Waffle cone)$/;
+function vValue(v,l){
+  if(l.vk)return 0;
+  if(v.k==="pint")return /pint/i.test(l.name)?lineUnit(l):0;
+  if(!l.mods.some(function(x){return CONES.test(mName(x));}))return 0;
+  var w=l.mods.filter(function(x){return mName(x)==="Waffle cone";})[0];
+  return Math.min(l.price,scoopBase())+(w?w.price:0);
+}
+/* Each voucher takes the unit it covers best that no other voucher has taken. Never more than the order. */
+function vAlloc(lines,vs){
+  var used=lines.map(function(){return 0;}),amts=[],tot=0,cap=calc(lines).total;
+  vs.forEach(function(v){var best=-1,bv=0;lines.forEach(function(l,ix){if(used[ix]<l.qty){var x=vValue(v,l);if(x>bv){bv=x;best=ix;}}});
+    if(best>=0)used[best]++;var a=Math.max(0,Math.min(bv,cap-tot));tot+=a;amts.push(a);});
+  return {amts:amts,total:tot};
+}
+var vp=null;
+function openVouchers(){if(!S.cart.length){toast("Add the items first.");return;}vp={step:S.cartV.length?"list":"pick"};drawVouchers();openDlg();}
+function drawVouchers(){
+  var c=calc(S.cart),va=vAlloc(S.cart,S.cartV),left=c.total-va.total,h='<h2>Vouchers</h2>';
+  if(S.cartV.length)h+='<div class="vlist">'+S.cartV.map(function(v,ix){return '<div><div class="grow"><b>'+esc(vName(v))+'</b>'+(va.amts[ix]?'':'<small>Nothing on this order for it to cover</small>')+'</div><b>−'+money(va.amts[ix])+'</b><button class="btn" data-vrm="'+ix+'" aria-label="Take off">✕</button></div>';}).join("")+'</div>';
+  if(vp.step==="sn"){
+    var out=vConeOut();
+    h+='<h3>Which number is on the voucher?</h3><div class="sns">'+out.map(function(k){return '<button data-vsn="'+k+'">'+k+'</button>';}).join("")+'<button class="wide" data-vsn="">Not on the list</button></div>'+
+      '<div class="row"><button class="btn" data-act="vback">Back</button></div>';
+  }else if(vp.step==="pick"){
+    h+='<div class="note">Tap the voucher they handed you.</div><div class="vbig"><button class="vw" data-vadd="pint">Free pint</button><button class="vb" data-vadd="cone">Free ice cream + waffle cone</button></div>';
+  }else h+='<button class="vplus" data-act="vmore" aria-label="Add another voucher">+</button>';
+  h+='<div class="tcard"><div class="kv"><span>Order</span><span>'+money(c.total)+'</span></div><div class="kv"><span>Vouchers</span><span>−'+money(va.total)+'</span></div><div class="kv tot"><span>'+(left>0?'Left to pay':'Nothing left to pay')+'</span><span>'+money(left)+'</span></div></div>';
+  h+='<div class="row"><span style="flex:1"></span>'+(S.cartV.length&&left<=0?'<button class="btn primary" data-act="vsave">Save sale</button>':'<button class="btn dark" data-act="close">'+(S.cartV.length?'Done, pay the rest':'Close')+'</button>')+'</div>';
+  if(S.cartV.length&&left>0)h+='<div class="note">Key '+money(left)+' into the card machine, then tap how they paid.</div>';
+  $("dlg").innerHTML=h;
+}
+function vAdd(k,sn){var v={k:k};if(sn)v.sn=sn;S.cartV.push(v);save();renderCart();vp.step="list";drawVouchers();}
+function openVSell(item){
+  var ins=vConeIn();if(!ins.length){toast("No numbered vouchers left in the shop.");return;}
+  pick={item:item};
+  $("dlg").innerHTML='<h2>'+esc(item.name)+'</h2><div class="note">Which number are you selling?</div><div class="sns">'+ins.map(function(k){return '<button data-vsell="'+k+'">'+k+'</button>';}).join("")+'</div><div class="row"><button class="btn" data-act="close">Cancel</button></div>';
+  openDlg();
+}
+function shortTs(ts){var d=new Date(ts);return MON[d.getMonth()]+" "+d.getDate()+" "+timeStr(ts);}
+function openVTrack(){
+  var V=S.vouchers,ps=vPintSold(),pr=0,cr=[],ev=[],m=vCone();
+  liveOrders().forEach(function(o){
+    o.lines.forEach(function(l){if(l.vk==="pint")ev.push([o.ts,"Sold "+(l.qty>1?l.qty+" free pint vouchers":"a free pint voucher")]);if(l.vk==="cone")l.mods.forEach(function(x){ev.push([o.ts,"Sold ice cream + waffle cone voucher "+mName(x)]);});});
+    (o.vouchers||[]).forEach(function(v){if(v.k==="pint")pr++;ev.push([o.ts,"Taken: "+vName(v)+" (covered "+money(v.amt)+")"]);if(v.k==="cone"&&!v.sn)cr.push(o.ts);});
+  });
+  var ks=Object.keys(m),inS=ks.filter(function(k){return m[k].st==="in"&&!m[k].sold&&!m[k].red;}),don=ks.filter(function(k){return m[k].st==="donated"&&!m[k].red;}),
+    sold=ks.filter(function(k){return m[k].sold&&!m[k].red;}),red=ks.filter(function(k){return m[k].red;});
+  function L(a,f){return a.length?'<div class="snl">'+a.map(f||function(k){return k;}).join(", ")+'</div>':'<div class="snl">none</div>';}
+  ev.sort(function(a,b){return b[0]-a[0];});
+  var d0=new Date(V.setTs||Date.now()),d0s=MON[d0.getMonth()]+" "+d0.getDate();
+  $("dlg").innerHTML='<h2>Voucher tracker</h2><div class="vtr">'+
+    '<div class="tcard"><h4>Free pint</h4><div class="kv"><span>Made</span><span>'+V.pintMade+'</span></div><div class="kv"><span>Sold before the register</span><span>'+V.pintBefore+'</span></div><div class="kv"><span>Sold on the register</span><span>'+ps+'</span></div><div class="kv tot"><span>Left</span><span>'+(V.pintMade-V.pintBefore-ps)+'</span></div><div class="kv"><span>Handed in</span><span>'+pr+'</span></div></div>'+
+    '<div class="tcard"><h4>Free ice cream + waffle cone (001 to '+pad3(V.coneMade)+')</h4>'+
+      '<b>In the shop ('+inS.length+')</b>'+L(inS)+'<b>Out as donations ('+don.length+')</b>'+L(don)+'<b>Sold ('+sold.length+')</b>'+L(sold,function(k){return k+' ('+shortTs(m[k].sold)+')';})+
+      '<b>Handed in ('+(red.length+cr.length)+')</b>'+L(red,function(k){return k+' ('+shortTs(m[k].red)+')';})+(cr.length?'<div class="note">Plus '+cr.length+' handed in with no number.</div>':'')+'</div>'+
+    '<div class="tcard"><h4>History</h4>'+ev.map(function(e){return '<div class="kv"><span>'+esc(e[1])+'</span><span>'+esc(shortTs(e[0]))+'</span></div>';}).join("")+
+      '<div class="kv"><span>Started tracking: '+V.pintMade+' free pints ('+V.pintBefore+' already sold), numbered vouchers 001 to '+pad3(V.coneMade)+' ('+ks.filter(function(k){return V.cone[k]==="in";}).length+' in the shop, the rest out as donations)</span><span>'+esc(d0s)+'</span></div></div>'+
+    '</div><div class="note">Sold and handed-in counts come from the saved sales, so voiding a sale puts its vouchers back.</div><div class="row"><span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
+  openDlg();
 }
 /* ---------- flavours of the day (Kyle, Dec 11) ----------
    S.flavours = {day:"YYYY-MM-DD", list:[{name, out}]}. The first time someone signs in on a new day the register asks
@@ -578,7 +694,7 @@ function addOpen(){
   closeDlg();addLine(it,[]);
 }
 function openDlg(){$("ov").classList.add("on");}
-function closeDlg(){$("ov").classList.remove("on");pick=null;fe=null;confirmFn=null;detailKey=null;}
+function closeDlg(){$("ov").classList.remove("on");pick=null;fe=null;vp=null;confirmFn=null;detailKey=null;}
 var confirmFn=null;
 function ask(title,text,yes,fn){
   confirmFn=fn;
@@ -589,14 +705,19 @@ var pastTs=null;
 function longDate(ts){var d=new Date(ts);return MON[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear()+" "+timeStr(ts);}
 function finish(pay){
   if(!S.cart.length||!PAY[pay])return;
-  var c=calc(S.cart),who=me(),o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){return {name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};}),sub:c.sub,tax:c.tax,total:c.total,v:false,
+  var c=calc(S.cart),who=me(),va=vAlloc(S.cart,S.cartV),left=c.total-va.total;
+  if(pay==="voucher"&&!(S.cartV.length&&left<=0)){openVouchers();return;}
+  if(pay!=="voucher"&&S.cartV.length&&left<=0)pay="voucher";
+  var o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){var r={name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};if(l.vk)r.vk=l.vk;return r;}),sub:c.sub,tax:c.tax,total:left,v:false,
     pay:pay,staff:who?who.name:"",staffId:who?who.id:null};
+  /* Vouchers taken (Kyle, Dec 11): total is what was left to key into the card machine; vCredit is what the vouchers covered. */
+  if(S.cartV.length){o.vouchers=S.cartV.map(function(v,ix){var r={k:v.k,amt:va.amts[ix]};if(v.sn)r.sn=v.sn;return r;});o.vCredit=va.total;}
   if(pastTs)o.manual=true;
   setTerm(o);
   S.orders.push(o);
-  toast("Sale #"+saleNo(o)+" saved · "+PAY[pay]+" · "+money(c.total)+(pastTs?" · "+longDate(pastTs):""));
+  toast("Sale #"+saleNo(o)+" saved · "+PAY[pay]+" · "+money(left)+(o.vCredit?" after vouchers":"")+(pastTs?" · "+longDate(pastTs):""));
   if(pastTs){pastTs=null;}
-  S.seq++;S.cart=[];save();renderCart();
+  S.seq++;S.cart=[];S.cartV=[];save();renderCart();
 }
 
 /* ---------- today ---------- */
@@ -608,7 +729,7 @@ function renderToday(){
   var os=S.orders.filter(function(o){return dayKey(o.ts)===viewDay;}).sort(function(a,b){return a.ts-b.ts;});
   var good=os.filter(function(o){return !o.v&&!isRec(o);}),nos=saleNos();
   var t={sub:0,tax:0,total:0,tip:0,fee:0,hst:0,paid:0},by={},sold={};
-  good.forEach(function(o){var b=brk(o);t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.tip+=o.tip||0;t.fee+=b.fee;t.hst+=b.hst;t.paid+=b.paid;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
+  good.forEach(function(o){var b=brk(o);t.sub+=o.sub;t.tax+=o.tax;t.total+=o.total;t.tip+=o.tip||0;t.vc=(t.vc||0)+(o.vCredit||0);t.vn=(t.vn||0)+(o.vouchers||[]).length;t.fee+=b.fee;t.hst+=b.hst;t.paid+=b.paid;var k=PAY[o.pay]?o.pay:"none";by[k]=(by[k]||0)+o.total;o.lines.forEach(function(l){sold[l.name]=(sold[l.name]||0)+l.qty;});});
   var names=Object.keys(sold).sort(function(a,b){return sold[b]-sold[a];});
   var dl2=new Date(viewDay+"T12:00").toLocaleDateString([], {weekday:"long",month:"long",day:"numeric"});
   function tile(l,v){return '<div class="tile"><small>'+l+'</small><b>'+v+'</b></div>';}
@@ -617,7 +738,7 @@ function renderToday(){
       '<div class="navs"><button class="btn" data-day="-1" aria-label="Day before">‹</button><input type="date" id="dayPick" value="'+esc(viewDay)+'" max="'+today+'" style="padding:10px;border:1px solid var(--line);border-radius:10px"><button class="btn" data-day="1" aria-label="Day after"'+(viewDay>=today?" disabled":"")+'>›</button></div></div>'+
     '<div class="tiles">'+tile("Sales",good.length)+tile("Total",money(t.total))+
       (t.tax||taxOn()?tile(esc(S.settings.taxName),money(t.tax)):'')+
-      Object.keys(PAY).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+
+      Object.keys(PAY).filter(function(k){return k!=="voucher";}).map(function(k){return tile(PAY[k],money(by[k]||0));}).join("")+(t.vc?tile("Vouchers taken ("+t.vn+")",money(t.vc)):'')+
       (by.none?tile("Payment not set",money(by.none)):'')+tile("Tips",money(t.tip))+tile("Card fees",money(t.fee))+tile("HST (card machine)",money(t.hst))+tile("Customers paid",money(t.paid))+'</div>'+
     '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button><button class="btn" data-act="addrefund">+ Cancelled refund</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
@@ -650,11 +771,12 @@ function openDetail(k){
       kv("Tax (HST)",money(b.hst))+kv("Tip",tipOk(o)?money(b.tip):'<i>not confirmed</i>')+kv("Total",money(b.paid),"tot")+kv("Paid by",esc(PAY[o.pay]||"Not set"))+'</div>'+
     '<div class="tcard"><h4>Card Details</h4>'+kv("Card",o.card4?'**** '+esc(o.card4):'<i>not entered</i>')+'</div>'+
     '<div class="tcard"><h4>Items</h4>'+o.lines.map(function(l){return kv(l.qty+'× '+esc(l.name)+(l.mods.length?'<br><small>'+esc(l.mods.join(", "))+'</small>':''),money(l.unit*l.qty));}).join("")+
-      (o.tax?kv(esc(S.settings.taxName)+" (register)",money(o.tax)):'')+'</div>'+
+      (o.tax?kv(esc(S.settings.taxName)+" (register)",money(o.tax)):'')+
+      (o.vouchers||[]).map(function(v){return kv("Voucher: "+esc(vName(v)),"−"+money(v.amt));}).join("")+'</div>'+
     (isAdmin()&&!o.v?'<label class="f">Tip (from the card machine or hub.cpos.com)<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(tipOk(o)?(o.tip/100).toFixed(2):'')+'"></label>'+
       '<label class="f">Card last 4 digits (optional)<input id="card4In" inputmode="numeric" maxlength="4" placeholder="1945" value="'+esc(o.card4||"")+'"></label>'+
       '<div class="row"><button class="btn dark" data-act="savetip">'+(tipOk(o)?'Save':'Confirm tip')+'</button></div>':'')+
-    (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it.</div>')+
+    (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).filter(function(p){return p!=="voucher"||o.pay==="voucher";}).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it.</div>')+
     acts;
   openDlg();
 }
@@ -713,10 +835,10 @@ function startPast(){
 }
 function csvCell(v){v=String(v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function buildCsv(os){
-  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip","Card fee","HST (card machine)","Total paid","Card"]];
+  var rows=[["Order","Date","Time","Items","Subtotal","Tax","Total","Status","Payment","Staff","Entered later","Tip","Card fee","HST (card machine)","Total paid","Card","Vouchers"]];
   var nos=saleNos();
   os.forEach(function(o){
-    rows.push([nos[o.no+"_"+o.ts]||"",dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),isRec(o)?"REFUND CANCELLED ("+((o.refAmt||0)/100).toFixed(2)+")":o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2),(brk(o).fee/100).toFixed(2),(brk(o).hst/100).toFixed(2),(brk(o).paid/100).toFixed(2),o.card4?"**** "+o.card4:""]);
+    rows.push([nos[o.no+"_"+o.ts]||"",dayKey(o.ts),timeStr(o.ts),o.lines.map(function(l){return l.qty+"x "+l.name+(l.mods.length?" ("+l.mods.join("; ")+")":"");}).join(" | "),(o.sub/100).toFixed(2),(o.tax/100).toFixed(2),(o.total/100).toFixed(2),isRec(o)?"REFUND CANCELLED ("+((o.refAmt||0)/100).toFixed(2)+")":o.v?"VOID":"OK",PAY[o.pay]||"",o.staff||"",o.manual?"yes":"",((o.tip||0)/100).toFixed(2),(brk(o).fee/100).toFixed(2),(brk(o).hst/100).toFixed(2),(brk(o).paid/100).toFixed(2),o.card4?"**** "+o.card4:"",(o.vouchers||[]).map(function(v){return vName(v)+" -"+(v.amt/100).toFixed(2);}).join(" | ")]);
   });
   return rows.map(function(r){return r.map(csvCell).join(",");}).join("\r\n");
 }
@@ -923,8 +1045,13 @@ document.addEventListener("click",function(e){
   var d=t.dataset;
   if(d.tab){show(d.tab);return;}
   if(d.cat!=null){curCat=d.cat;renderRegister();return;}
-  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(isScoop(it))openScoop(it);else if(kindOf(it)&&kindList(kindOf(it)).some(function(f){return !f.out;}))openPint(it,kindOf(it));else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
-  if(d.inc!=null){S.cart[+d.inc].qty++;save();renderCart();return;}
+  if(d.vadd){if(d.vadd==="cone"){vp.step="sn";drawVouchers();}else vAdd("pint");return;}
+  if(d.vsn!=null&&vp){vAdd("cone",d.vsn||null);return;}
+  if(d.vrm!=null&&vp){S.cartV.splice(+d.vrm,1);save();renderCart();if(!S.cartV.length)vp.step="pick";drawVouchers();return;}
+  if(d.vsell&&pick){var vi=pick.item;closeDlg();addLine(vi,[{name:"#"+d.vsell,price:0}]);toast("Voucher #"+d.vsell+" added");return;}
+  if(d.pay==="voucher"){if(S.cartV.length&&calc(S.cart).total-vAlloc(S.cart,S.cartV).total<=0)finish("voucher");else openVouchers();return;}
+  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(it.voucher==="cone"){openVSell(it);return;}if(isScoop(it))openScoop(it);else if(kindOf(it)&&kindList(kindOf(it)).some(function(f){return !f.out;}))openPint(it,kindOf(it));else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
+  if(d.inc!=null){if(S.cart[+d.inc].vk==="cone"){toast("Each one has its own number: tap the voucher button again.");return;}S.cart[+d.inc].qty++;save();renderCart();return;}
   if(d.dec!=null){var l=S.cart[+d.dec];l.qty--;if(l.qty<=0)S.cart.splice(+d.dec,1);save();renderCart();return;}
   /* Flavour and cone are single choice: a tap picks it and moves on (Kyle, Dec 11). */
   if(d.sfl!=null&&pick){pick.fl={};pick.fl[d.sfl]=true;pick.step=2;drawScoop();return;}
@@ -953,6 +1080,10 @@ document.addEventListener("click",function(e){
     ask("Remove "+rs.name+"?","They won't be able to sign in. Their past sales keep their name.","Remove",function(){S.staff=S.staff.filter(function(y){return y.id!==rs.id;});if(S.curStaff===rs.id)S.curStaff=null;save();renderLock();renderSettings();});return;}
   switch(d.act){
     case "close":closeDlg();break;
+    case "vtrack":openVTrack();break;
+    case "vmore":vp.step="pick";drawVouchers();break;
+    case "vback":vp.step=S.cartV.length?"list":"pick";drawVouchers();break;
+    case "vsave":closeDlg();finish("voucher");break;
     case "snext":scoopNext();break;
     case "sback":pick.step--;if(pick.step===1&&!todayFlavours().length)pick.step=2;drawScoop();break;
     case "sadd":scoopAdd();break;
@@ -978,7 +1109,7 @@ document.addEventListener("click",function(e){
     case "pincancel":var bk=pinBack;pinFn=null;if(bk&&findOrder(bk))openDetail(bk);else closeDlg();break;
     case "yes":var f=confirmFn;closeDlg();if(f)f();break;
     case "addpick":if(pick){var p=pick;var ms=p.item.mods.filter(function(x,ix){return p.on[ix];}).map(function(x){return {name:x.name,price:x.price};});closeDlg();addLine(p.item,ms);}break;
-    case "clear":if(S.cart.length)ask("Clear this order?","Everything in the current order will be removed.","Clear",function(){S.cart=[];save();renderCart();});break;
+    case "clear":if(S.cart.length)ask("Clear this order?","Everything in the current order will be removed.","Clear",function(){S.cart=[];S.cartV=[];save();renderCart();});break;
     case "signout":ask("Sign out?","The next person signs in with their name and PIN.","Sign out",function(){S.curStaff=null;save();renderLock();});break;
     case "notme":lockSel=null;lockPin="";renderLock();break;
     case "firststaff":firstStaff();break;

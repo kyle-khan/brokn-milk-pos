@@ -100,3 +100,9 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Kyle, Dec 11 (later): Cookies tab in the Flavour and item editor, same as Pints (flavours with a "left" count, asked at shift start, counting down; Cookie button opens a cookie flavour picker). Pints and cookies share one code path (KINDS in index.html); saved as flavours.cookies [{name,out,qty}]. Starting cookie list on a device with none: Dark Chocolate Chip, prefilled 5 left (Kyle, Dec 11) until someone saves.
 - Kyle, Dec 11 (later): cone step adds "Cup + cone" (no extra charge, not counted as a waffle cone). The 86 buttons now read "All out?" and "Back in?".
 - Kyle, Dec 11 (later): the editor's Ice cream tab is now called "Scoops". It has "+ Add waffle cones": a − 5 + counter and an Add button that adds to the cones left and saves right away (also updates waffleLog for today).
+
+## Dec 11 (thread #5): Vouchers
+- New Vouchers tab after Retail: "Free pint" (white, $17.50, not numbered) and "Free ice cream + waffle cone" (black, $8.50, numbered 001-050). Added to existing devices once by migrate() (S.vouchers), without resetting the menu.
+- Starting stock (Kyle): 30 free pints, 4 sold before the register (26 left). Numbered: 014, 021, 032-050 in the shop; the rest out as donations.
+- Selling a numbered one asks which number. Vouchers pay button: tap a voucher to take it, + to take another. Pint voucher covers one pint on the order (its menu price, $17.95). Cone voucher covers one scoop item up to the Single price ($6.50) plus the waffle cone if chosen; bigger sizes and shots pay the difference.
+- Saved sale: total = what was left for the card machine, vouchers [{k, sn, amt}], vCredit. Fully covered sales save as pay "voucher". Sold/handed-in status is worked out from saved sales, so voids put vouchers back. Voucher tracker tile on the Vouchers tab.
