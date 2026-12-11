@@ -142,7 +142,8 @@ label.c input{width:24px;height:24px}
 .mods.cones{grid-template-columns:1fr 1fr 1fr}
 .mods button small{font-weight:700;color:#1d7a4f}.mods button.on small{color:#cfe}.mods button small.none{color:var(--bad)}
 .ftabs{display:flex;gap:6px;margin:10px 0 4px}.ftabs button{flex:1;padding:11px;border-radius:10px;background:var(--chip);font-weight:700}.ftabs button.on{background:var(--brand);color:#fff}
-.flv{margin:10px 0}.fl{display:flex;gap:8px;align-items:center;margin:6px 0}
+.flv{margin:10px 0}
+.wafh{background:#f6f1e7;border-radius:10px;padding:8px 12px;font-size:14px;margin-top:10px}.fl{display:flex;gap:8px;align-items:center;margin:6px 0}
 .fl .fin{flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:#fff}
 .fl .fname{flex:1;text-align:left;padding:12px 14px;border-radius:10px;background:var(--chip);font-weight:700;font-size:17px}
 .fl.out .fname{opacity:.45;text-decoration:line-through}.fl .fname small{font-weight:600;text-decoration:none}
@@ -270,7 +271,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out}], waffles}, (last 4 digits only, typed by staff), voidBy, voidTs,
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
    kind ("refund-cancelled" records) and refAmt; staff.sys (Administrative account). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
@@ -418,6 +419,17 @@ var START_ICE=["Cookies + Canes","Maple Roasted Parsnip","Egg Nog","Cherry Cranb
 function isPint(i){return !!(i&&/pint/i.test(i.name)&&!isScoop(i));}
 /* Pint flavours carry over from day to day (S.flavours.pints); ice cream flavours are asked fresh each day. */
 function pintFlavours(){var f=S.flavours;return f&&f.pints?f.pints:START_PINT.map(function(n){return {name:n,out:false};});}
+/* Waffle cone history (Kyle, Dec 11): S.waffleLog {"YYYY-MM-DD": made}. The waffle question shows what was made the same
+   weekday last week and yesterday (and how many sold), and fills in a starting guess. */
+var WDAY=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function wafSold(day){var n=0;S.orders.forEach(function(o){if(!o.v&&dayKey(o.ts)===day)o.lines.forEach(function(l){if(l.mods.some(function(x){return (x.name||x)==="Waffle cone"||/waffle/i.test(x.name||x);}))n+=l.qty;});});return n;}
+function wafMade(day){var L=S.waffleLog||{};if(typeof L[day]==="number")return L[day];if(S.flavours&&S.flavours.day===day&&typeof S.flavours.waffles==="number")return S.flavours.waffles;return null;}
+function wafHint(){
+  var now=new Date(),lw=dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-7,12).getTime()),yd=dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1,12).getTime());
+  function line(lbl,day){var m=wafMade(day),sd=wafSold(day);if(m==null&&!sd)return "";return '<div>'+lbl+': '+(m!=null?'you made <b>'+m+'</b>':'not recorded')+(sd?' · sold '+sd:'')+'</div>';}
+  var guess=wafMade(lw);if(guess==null&&wafSold(lw))guess=wafSold(lw);if(guess==null)guess=wafMade(yd);if(guess==null&&wafSold(yd))guess=wafSold(yd);
+  return {html:line("Last "+WDAY[now.getDay()],lw)+line("Yesterday",yd),guess:guess};
+}
 function todayFlavours(){var f=S.flavours;return f&&f.day===dayKey(Date.now())?f.list:[];}
 function openScoop(item){
   var fl=todayFlavours();
@@ -470,7 +482,8 @@ function maybeAskFlavours(){
 function openFlavours(setup){
   var cur=todayFlavours();
 
-  fe={tab:"ice",other:{set:m(pintFlavours()),drafts:[""]},waffles:!setup&&S.flavours&&S.flavours.day===dayKey(Date.now())&&typeof S.flavours.waffles==="number"?String(S.flavours.waffles):"",setup:setup,set:setup?(S.flavours?[]:START_ICE.map(function(n){return {name:n,out:false};})):m(cur),drafts:setup?(S.flavours?["",""]:[""]):[""],focus:setup?0:null,edit:null,rm:null,reset:false};
+  var wh=wafHint();
+  fe={wh:wh,tab:"ice",other:{set:m(pintFlavours()),drafts:[""]},waffles:!setup&&S.flavours&&S.flavours.day===dayKey(Date.now())&&typeof S.flavours.waffles==="number"?String(S.flavours.waffles):(setup&&wh.guess!=null?String(wh.guess):""),setup:setup,set:setup?(S.flavours?[]:START_ICE.map(function(n){return {name:n,out:false};})):m(cur),drafts:setup?(S.flavours?["",""]:[""]):[""],focus:setup?0:null,edit:null,rm:null,reset:false};
   drawFlavours();openDlg();
 }
 function drawFlavours(){
@@ -483,7 +496,7 @@ function drawFlavours(){
       (fe.setup&&fe.tab==="ice"?'':'<button class="btn f86" data-f86="'+ix+'">'+(f.out?'Back in':'86')+'</button>')+'<button class="btn fx" data-frm="'+ix+'" aria-label="Remove">✕</button></div>';
   });
   fe.drafts.forEach(function(d,ix){h+='<div class="fl"><input class="fin" data-fdraft="'+ix+'" value="'+esc(d)+'" placeholder="'+(fe.set.length+ix===0?'e.g. Chocolate':'Next flavour')+'" autocomplete="off"></div>';});
-  h+='</div>'+(fe.tab==="ice"?'<label class="f">How many waffle cones did you make today?<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>'+
+  h+='</div>'+(fe.tab==="ice"?(fe.wh.html?'<div class="wafh">'+fe.wh.html+'</div>':'')+'<label class="f">How many waffle cones did you make today?'+(fe.setup&&fe.wh.guess!=null?' <small>(filled in from before, change it if needed)</small>':'')+'<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>'+
     (!fe.setup&&wafflesLeft()!=null?'<div class="note">'+Math.max(0,wafflesLeft())+' waffle cones left right now.</div>':''):'<div class="note">Pint flavours stay the same day to day until you change them.</div>');
   if(fe.reset)h+='<div class="fl ask"><span>Clear every flavour for today?</span><button class="btn" data-act="feresetno">Cancel</button><button class="btn danger" data-act="feresetyes">Reset all</button></div>';
   h+='<div class="row">'+(fe.setup&&y.length&&!fe.set.length?'<button class="btn" data-act="feyday">Use yesterday\'s</button>':'')+
@@ -517,7 +530,7 @@ function feDone(){
   if(fe.setup&&!fe.set.length){toast("Type at least one ice cream flavour, or tap Not now.");drawFlavours();return;}
   var wv=String(fe.waffles).trim(),wn=wv===""?null:parseInt(wv,10);
   if(wv!==""&&!(wn>=0&&wn<1000)){toast("Type the waffle cones as a number.");drawFlavours();return;}
-  S.flavours={day:dayKey(Date.now()),list:fe.set,pints:fe.other.set};if(wn!=null)S.flavours.waffles=wn;save();fe=null;closeDlg();toast("Flavours saved");
+  S.flavours={day:dayKey(Date.now()),list:fe.set,pints:fe.other.set};if(wn!=null){S.flavours.waffles=wn;S.waffleLog=S.waffleLog||{};S.waffleLog[S.flavours.day]=wn;}save();fe=null;closeDlg();toast("Flavours saved");
 }
 function openItem(){
   $("dlg").innerHTML='<h2>Open item</h2><div class="note">For anything not on the menu.</div>'+
