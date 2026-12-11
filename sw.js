@@ -14,10 +14,13 @@ self.addEventListener("fetch",function(e){
   var u=new URL(r.url);
   /* Online sync calls (/api/) always go to the network, never the offline copy. */
   if(r.method!=="GET"||u.origin!==self.location.origin||u.pathname.indexOf("/api/")===0)return;
+  function saved(){return caches.match(r).then(function(m){return m||(r.mode==="navigate"?caches.match("/"):undefined);});}
   e.respondWith(fetch(r).then(function(res){
-    if(res&&res.ok){var copy=res.clone();caches.open(CACHE).then(function(c){c.put(r,copy);});}
+    if(res&&res.ok){var copy=res.clone();caches.open(CACHE).then(function(c){c.put(r,copy);});return res;}
+    /* Site briefly down or moving (an error page instead of the app): open the saved copy if there is one. */
+    if(res&&res.status>=400)return saved().then(function(m){return m||res;});
     return res;
   }).catch(function(){
-    return caches.match(r).then(function(m){return m||(r.mode==="navigate"?caches.match("/"):undefined);}).then(function(m){return m||Response.error();});
+    return saved().then(function(m){return m||Response.error();});
   }));
 });
