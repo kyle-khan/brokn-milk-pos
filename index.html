@@ -166,7 +166,10 @@ label.c input{width:24px;height:24px}
 .sns{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin:8px 0}.sns button{min-height:50px;border-radius:10px;background:var(--chip);font-weight:800;font-size:17px}.sns button.wide{grid-column:span 2;font-size:14px}
 .vtr{font-size:15px;line-height:1.5}.vtr b{font-weight:800}.vtr .snl{font-family:ui-monospace,monospace;font-size:14px;word-break:break-word}
 .item.colored[data-vk="pint"]{border:2px solid #1f2328}
-.cart h2 .clr{color:var(--bad);font-weight:700;padding:0 4px}
+.item .vio{display:block;font-weight:800;font-size:15px;margin-top:4px}
+.cart h2{align-items:center}
+.cart h2 .clr{color:#fff;background:var(--bad);font-weight:800;font-size:17px;padding:10px 20px;min-height:46px;border-radius:10px;letter-spacing:.02em}
+.cart h2 .clr:active{transform:scale(.97)}
 .who{background:rgba(255,255,255,.14);color:#fff;padding:8px 14px;border-radius:10px;font-weight:600;min-height:44px;white-space:nowrap}
 .banner{background:#fde8d7;color:#6b2f0e;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:600}
 .banner .btn{min-height:40px;padding:8px 14px}
@@ -263,7 +266,7 @@ function defaults(){
     ["Retail","Rap Snacks",200,null,"#ffffff","#2f4f4f"],["Retail","Grilled Peppers",1250,null,"#ffffff","#546b2f"],["Retail","Rapini",1125,null,"#ffffff","#00ffff"],
     ["Retail","Ramen",265,null,"#ffffff","#8fbc8f"],["Retail","Hamburger",150,null,"#ffffff","#ff9f7a"],
     /* Vouchers (Kyle, Dec 11): selling one adds it to the order like any item. r[6] = voucher kind. */
-    ["Vouchers","Free pint",1750,null,"#000000","#ffffff","pint"],["Vouchers","Free ice cream + waffle cone",850,null,"#ffffff","#000000","cone"]
+    ["Vouchers","Free pint",1795,null,"#000000","#ffffff","pint"],["Vouchers","Free ice cream + waffle cone",850,null,"#ffffff","#000000","cone"]
   ];
   return {
     settings:{shop:"Brokn Milk",taxName:"HST",taxRate:13,taxOn:false},
@@ -313,6 +316,8 @@ function migrate(){
     if(!S.menu.some(function(i){return i.voucher;}))defaults().menu.forEach(function(i){if(i.voucher)S.menu.push(i);});
     S.catColors=S.catColors||{};if(!S.catColors.Vouchers)S.catColors.Vouchers="#1f2328";}
   S.cartV=S.cartV||[];
+  /* Kyle, Dec 11: the free pint voucher sells for $17.95 (it started at $17.50). Fixed once on devices that already have it. */
+  if(!(S.vouchers.fixV>=1)){S.menu.forEach(function(i){if(i.voucher==="pint"&&i.price===1750)i.price=1795;});S.vouchers.fixV=1;}
 }
 function pad3(n){return ("00"+n).slice(-3);}
 /* What the card machine adds on top of the menu total, for the saved sale only (the register screen shows the plain total).
@@ -387,8 +392,8 @@ function renderGrid(){
   (curCat==="Vouchers"?'<button class="item open" data-act="vtrack"><b>Voucher tracker</b><span>What\'s left, numbers, history</span></button>':'')+
   (items.length?items.map(function(i){
     var st=i.bg&&hex.test(i.bg)?' colored" style="background:'+i.bg+';color:'+(hex.test(i.fg||"")?i.fg:"#fff"):'';
-    var vl=i.voucher==="pint"?vPintLeft():i.voucher==="cone"?vConeIn().length:null;
-    return '<button class="item'+st+'" data-item="'+esc(i.id)+'"'+(i.voucher?' data-vk="'+esc(i.voucher)+'"':'')+'><b>'+esc(i.name)+'</b><span>'+money(i.price)+(i.mods&&i.mods.length?' <small>+ options</small>':'')+(vl!=null?' <small>· '+(vl>0?vl+' left':'none left')+'</small>':'')+'</span></button>';
+    var vl=i.voucher==="pint"?vPintLeft():i.voucher==="cone"?vConeIn().length:null,vm=i.voucher==="pint"?S.vouchers.pintMade:S.vouchers&&S.vouchers.coneMade;
+    return '<button class="item'+st+'" data-item="'+esc(i.id)+'"'+(i.voucher?' data-vk="'+esc(i.voucher)+'"':'')+'><b>'+esc(i.name)+'</b><span>'+money(i.price)+(i.mods&&i.mods.length?' <small>+ options</small>':'')+(vl!=null?'<small class="vio">'+(vm-vl)+' out · '+vl+' in (of '+vm+')</small>':'')+'</span></button>';
   }).join(""):'<div class="empty">No items yet. Add some on the Menu tab.</div>');
 }
 function renderCart(){
