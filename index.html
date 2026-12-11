@@ -267,7 +267,13 @@ function migrate(){
   S.staff=S.staff||[];
   if(S.curStaff&&!S.staff.some(function(x){return x.id===S.curStaff;}))S.curStaff=null;
   /* Owners (staff.admin) were added after staff: if nobody is an owner yet, everyone already set up becomes one, so no one is locked out. */
-  if(S.staff.length&&!S.staff.some(function(x){return x.admin;}))S.staff.forEach(function(x){x.admin=true;});
+  var crew=S.staff.filter(function(x){return !x.sys;});
+  if(crew.length&&!crew.some(function(x){return x.admin;}))crew.forEach(function(x){x.admin=true;});
+  /* Administrative account (Kyle, Dec 11): built into every device with Kyle's PIN, so it works with no setup and
+     whoever is signed in. Only the PIN's hash is here. Its PIN can't be changed on the device. */
+  var sys=S.staff.filter(function(x){return x.sys;})[0];
+  if(!sys){sys={id:"administrative",name:"Administrative",pinH:ADMIN_PINH,admin:true,sys:true};S.staff.push(sys);}
+  sys.pinH=ADMIN_PINH;sys.admin=true;sys.name="Administrative";
   /* Kyle, Dec 11: stop charging tax. Devices saved before this switch existed start with tax off. */
   if(typeof S.settings.taxOn!=="boolean")S.settings.taxOn=false;
   if(S.settings.shop==="Broken Milk")S.settings.shop="Brokn Milk";
@@ -297,6 +303,7 @@ function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||
 function isAdmin(){var m=me();return !!(m&&m.admin);}
 function owners(){return S.staff.filter(function(x){return x.admin;});}
 /* Not real security: a PIN only keeps casual hands off. Stored hashed so it isn't readable in a backup. */
+var ADMIN_PINH="daef62b4";
 function pinHash(pin){var h=2166136261;pin="bm-pin:"+pin;for(var i=0;i<pin.length;i++){h^=pin.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(16);}
 var PAY={debit:"Debit",credit:"Credit",gift:"Gift card",cash:"Cash"};
 function payChip(p){return PAY[p]?'<span class="chip p-'+p+'">'+PAY[p]+'</span>':'<span class="chip p-none">Not set</span>';}
@@ -491,7 +498,8 @@ function askPin(title,note,who,fn){
 }
 function pinOk(){
   var h=pinHash($("pinIn").value.trim()),w=null;
-  if(pinWho==="me"){var m=me();if(m&&m.pinH===h)w=m;}
+  var ad=S.staff.filter(function(x){return x.sys&&x.pinH===h;})[0];
+  if(ad)w=ad;else if(pinWho==="me"){var m=me();if(m&&m.pinH===h)w=m;}
   else w=S.staff.filter(function(x){return x.admin&&x.pinH===h;})[0]||null;
   if(!w){toast(pinWho==="me"?"Wrong PIN":"That isn't an owner's PIN");$("pinIn").value="";return;}
   var f=pinFn;pinFn=null;detailKey=pinBack;if(f)f(w);
@@ -612,8 +620,8 @@ function renderSettings(){
   $("settings").innerHTML='<h2>Settings</h2>'+
     '<label class="f">Shop name<input id="sShop" value="'+esc(S.settings.shop)+'"></label>'+
     '<h3>Staff</h3><p class="note">Each person signs in with their name and PIN. Sales are saved with who rang them in. Owners can also use Menu and Settings, add past sales, change how a sale was paid, undo voids and remove voided sales (with an owner PIN). Anyone can void a sale with their own PIN. The Administrative account has every permission.</p>'+
-    '<div class="list">'+S.staff.slice().sort(function(a,b){return (a.sys?1:0)-(b.sys?1:0);}).map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.sys?'<small>All permissions</small>':x.admin?'<small>Owner</small>':'')+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div>'+(x.sys?'':'<button class="btn" data-owner="'+esc(x.id)+'">'+(x.admin?"Make staff":"Make owner")+'</button>')+'<button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button></div>';}).join("")+'</div>'+
-    '<div class="row"><button class="btn dark" data-act="addstaff">+ Add staff</button>'+(S.staff.some(function(x){return x.sys;})?'':'<button class="btn" data-act="addsys">+ Administrative account</button>')+'</div>'+
+    '<div class="list">'+S.staff.slice().sort(function(a,b){return (a.sys?1:0)-(b.sys?1:0);}).map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.sys?'<small>All permissions</small>':x.admin?'<small>Owner</small>':'')+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div>'+(x.sys?'':'<button class="btn" data-owner="'+esc(x.id)+'">'+(x.admin?"Make staff":"Make owner")+'</button>')+''+(x.sys?'<small>Built in</small>':'<button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button>')+'</div>';}).join("")+'</div>'+
+    '<div class="row"><button class="btn dark" data-act="addstaff">+ Add staff</button>'+'</div>'+
     '<h3>Tax</h3>'+
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
     '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
@@ -663,11 +671,12 @@ function renderLock(){
   if(who){$("who").textContent=who.name+" · Sign out";L.classList.remove("on");return;}
   L.classList.add("on");
   var b=$("lockbox");
-  if(!S.staff.length){
+  if(!S.staff.some(function(x){return !x.sys;})&&!S.staff.some(function(x){return x.sys&&x.id===lockSel;})){
     b.innerHTML='<h2>'+esc(S.settings.shop)+'</h2><p class="note">Set up the first sign-in. This person is an owner and can add everyone else in Settings.</p>'+
       '<label class="f">Name<input id="nsName" autocomplete="off"></label>'+
       '<label class="f">PIN (4 to 6 numbers)<input id="nsPin" inputmode="numeric" type="password" autocomplete="off" maxlength="6"></label>'+
-      '<div class="row"><button class="btn primary" data-act="firststaff">Save and sign in</button></div>';
+      '<div class="row"><button class="btn primary" data-act="firststaff">Save and sign in</button></div>'+
+      S.staff.filter(function(x){return x.sys;}).map(function(x){return '<div class="sysin"><button data-signin="'+esc(x.id)+'">'+esc(x.name)+'</button></div>';}).join("");
     return;
   }
   var sel=S.staff.filter(function(x){return x.id===lockSel;})[0];
