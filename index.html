@@ -60,6 +60,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .sum div{display:flex;justify-content:space-between;padding:2px 0;color:var(--muted);font-variant-numeric:tabular-nums}
 .sum .total{color:var(--ink);font-size:34px;font-weight:800;padding-top:4px;align-items:baseline}
 .sum .total span:first-child{font-size:16px;font-weight:700}
+.sum .pays{font-size:15px;color:var(--ink)}
+.sum .pays span:last-child{font-weight:700}
 .hint{font-size:13px;color:var(--muted);padding:0 14px 6px}
 .acts{display:flex;gap:8px;padding:8px 14px 14px}
 .btn{padding:14px 16px;border-radius:12px;font-weight:700;min-height:52px;background:var(--chip)}
@@ -187,7 +189,7 @@ textarea.csv{width:100%;height:160px;font:13px ui-monospace,Menlo,Consolas,monos
       <h2><span>Current order <span id="orderNo"></span></span><button class="clr" data-act="clear">Clear</button></h2>
       <div class="lines" id="lines"></div>
       <div class="sum" id="sum"></div>
-      <div class="hint">Key card totals into the card machine, then tap how they paid to save the sale. This screen takes no payments.</div>
+      <div class="hint">Key the amount into the card machine, then tap how they paid to save the sale. This screen takes no payments.</div>
       <div class="pay" id="payBtns">
         <button class="p-debit" data-pay="debit">Debit</button>
         <button class="p-credit" data-pay="credit">Credit</button>
@@ -355,7 +357,13 @@ function renderCart(){
   var c=calc(S.cart);
   $("sum").innerHTML=(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
     '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>':'')+
-    '<div class="total"><span>TOTAL</span><span>'+money(c.total)+'</span></div>';
+    '<div class="total"><span>Enter into terminal</span><span>'+money(c.total)+'</span></div>'+
+    /* What the customer will pay on the card machine (Kyle, Dec 11). Same maths as the saved sale (termCalc). */
+    (c.total>0?(function(){var cr=termCalc(c.total,"credit"),db=termCalc(c.total,"debit"),ca=termCalc(c.total,"cash");
+      var dbT=c.total+db.fee+db.hst,caT=c.total+ca.fee+ca.hst;
+      return '<div class="pays"><span>Credit</span><span>'+money(c.total+cr.fee+cr.hst)+'</span></div>'+
+        (dbT===caT?'<div class="pays"><span>Debit/cash</span><span>'+money(c.total)+' + tax ('+money(caT)+')</span></div>':
+          '<div class="pays"><span>Debit</span><span>'+money(dbT)+'</span></div><div class="pays"><span>Cash</span><span>'+money(c.total)+' + tax ('+money(caT)+')</span></div>');})():'');
   [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length;});
 }
 function addLine(item,mods){
