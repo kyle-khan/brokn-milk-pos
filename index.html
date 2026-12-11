@@ -1232,7 +1232,7 @@ function syncSoon(ms){if(!syOn())return;clearTimeout(syTimer);syTimer=setTimeout
 function syncNow(){
   if(!syOn())return Promise.resolve();
   if(syBusy){syAgain=true;return Promise.resolve();}
-  if(!Y.base){if(!syLink)return syFirst();return Promise.resolve();}
+  if(!Y.base){if(!syLink&&!Y.wait)return syFirst();return Promise.resolve();}
   syBusy=true;
   var cur;
   return api("GET","sync?since="+(Y.since||0)).then(function(p){
@@ -1270,12 +1270,21 @@ function syFail(e){
 function syFirst(){
   syBusy=true;
   return api("GET","sync?since=0").then(function(p){
-    if(!p.rows.length){Y.base={};Y.since=p.ver;return syPush().then(function(){toast("This register's data is now saved online");});}
+    /* Nothing online yet: ask before this device's data becomes the shop's data (it must be the shop's register, not a spare device). */
+    if(!p.rows.length){
+      if($("lock").classList.contains("on")){Y.wait=true;toast("Signed in. Nothing is saved online for this shop yet.");return;}
+      syLink={empty:true,ver:p.ver};syAskFirst();return;}
     var mine=(S.orders||[]).length>0||S.staff.some(function(x){return !x.sys;});
     if(!mine)return syUseOnline(p);
     syLink=p;syAsk();
   }).then(function(){if(Y.base){Y.last=Date.now();Y.err="";}},function(e){syFail(e);})
     .then(function(){ySave();syBusy=false;syDraw();});
+}
+function syAskFirst(){
+  $("dlg").innerHTML='<h2>Is this the shop\'s register?</h2><p class="note">Nothing is saved online for this shop yet. The first device to upload sets the shop\'s menu, flavours, staff and sales for every other device.</p>'+
+    '<div class="row"><button class="btn dark" data-sy="upfirst">Yes, upload this device\'s data</button></div><p class="note">Only on the register the shop really uses. This device has '+(S.orders||[]).length+' saved sales.</p>'+
+    '<div class="row"><button class="btn" data-sy="linkcancel">No, this is another device</button></div><p class="note">Nothing is uploaded. After the shop\'s register has uploaded, tap Link this device in Settings to load its data here.</p>';
+  openDlg();
 }
 function syAsk(){
   var p=syLink,n=p.rows.filter(function(r){return r.k.indexOf("o:")===0&&r.d;}).length;
@@ -1314,7 +1323,7 @@ function syHtml(){
       '<label class="f">Email<input id="syEmail" type="email" autocomplete="username"></label><label class="f">Password<input id="syPw" type="password" autocomplete="current-password"></label>'+
       '<div class="row"><button class="btn dark" data-sy="login">Sign in</button></div>';
   }
-  h+='<p class="note">Signed in as <b>'+esc(Y.email)+'</b>. '+(!Y.base?'Not linked yet.':Y.off?'No internet right now: changes are saved here and will sync when it\'s back.':Y.last?'Last synced '+timeStr(Y.last)+'.':'')+'</p>'+
+  h+='<p class="note">Signed in as <b>'+esc(Y.email)+'</b>. '+(!Y.base?'Signed in, but this device is not linked to the shop\'s online data yet.':Y.off?'No internet right now: changes are saved here and will sync when it\'s back.':Y.last?'Last synced '+timeStr(Y.last)+'.':'')+'</p>'+
     (Y.err?'<p class="note" style="color:var(--bad)">'+esc(Y.err)+'</p>':'')+
     '<div class="row">'+(!Y.base?'<button class="btn dark" data-sy="link">Link this device</button>':'<button class="btn dark" data-sy="now">Sync now</button>')+'<button class="btn" data-sy="pw">Change password</button><button class="btn" data-sy="logout">Sign out of sync</button></div>';
   if(Y.boss){
@@ -1327,7 +1336,7 @@ function syHtml(){
   return h;
 }
 function syVal(id){var e=$(id);return e?e.value:"";}
-function syDone(j){Y.token=j.token;Y.email=j.email;Y.boss=(j.shops||[]).indexOf("*")>=0;Y.base=null;Y.err="";ySave();syDraw();syncNow();}
+function syDone(j){Y.token=j.token;Y.email=j.email;Y.boss=(j.shops||[]).indexOf("*")>=0;Y.base=null;Y.wait=false;Y.err="";ySave();syDraw();syncNow();}
 function syLoadUsers(){api("GET","users").then(function(j){syUsers=j.users;syDraw();},function(e){toast(e.message);});}
 document.addEventListener("click",function(e){
   var t=e.target.closest("button");if(!t)return;
@@ -1336,7 +1345,7 @@ document.addEventListener("click",function(e){
   var dev=navigator.userAgent.slice(0,80);
   if(a==="login")api("POST","login",{email:syVal("syEmail"),password:syVal("syPw"),device:dev}).then(syDone,function(x){toast(x.message);});
   else if(a==="setup")api("POST","setup",{email:syVal("syEmail"),password:syVal("syPw"),code:syVal("syCode"),device:dev}).then(syDone,function(x){toast(x.message);});
-  else if(a==="now"||a==="link"){syLink=null;syncNow().then(function(){if(!Y.err&&!Y.off&&Y.base)toast("Synced");});}
+  else if(a==="now"||a==="link"){syLink=null;Y.wait=false;syncNow().then(function(){if(!Y.err&&!Y.off&&Y.base)toast("Synced");});}
   else if(a==="logout")ask("Sign out of online sync?","This device keeps its data and works as before, but stops syncing.","Sign out",function(){closeDlg();api("POST","logout").catch(function(){});Y={};ySave();syUsers=null;syDraw();});
   else if(a==="users")syLoadUsers();
   else if(a==="adduser")api("POST","users",{email:syVal("syNewEmail"),password:syVal("syNewPw")}).then(function(){toast("Login added");syLoadUsers();},function(x){toast(x.message);});
@@ -1344,7 +1353,8 @@ document.addEventListener("click",function(e){
   else if(a==="pwsave")api("POST","password",{old:syVal("syOld"),password:syVal("syNew")}).then(function(){closeDlg();toast("Password changed");},function(x){toast(x.message);});
   else if(a==="useonline"){var p=syLink;syLink=null;closeDlg();syBusy=true;syUseOnline(p).catch(syFail).then(function(){Y.last=Date.now();ySave();syBusy=false;syDraw();});}
   else if(a==="usemine"){var q=syLink;syLink=null;closeDlg();Y.base={};Y.since=0;ySave();syncNow();}
-  else if(a==="linkcancel"){closeDlg();}
+  else if(a==="linkcancel"){syLink=null;Y.wait=true;ySave();closeDlg();syDraw();}
+  else if(a==="upfirst"){var f=syLink;syLink=null;closeDlg();if(f&&f.empty){Y.base={};Y.since=f.ver;ySave();syncNow().then(function(){if(!Y.err&&!Y.off)toast("This register's data is now saved online");});}}
 });
 /* Header chip shows the sync state at a glance. */
 (function(){var h=document.querySelector("header"),w=$("who");if(!h)return;var c=document.createElement("span");c.id="syncChip";c.className="syncchip";c.hidden=true;h.insertBefore(c,w);})();
