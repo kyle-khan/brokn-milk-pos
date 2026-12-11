@@ -141,6 +141,7 @@ label.c input{width:24px;height:24px}
 .mods button.out{opacity:.45;text-decoration:line-through}.mods button small{display:block;font-size:12px}
 .mods.cones{grid-template-columns:1fr 1fr 1fr}
 .mods button small{font-weight:700;color:#1d7a4f}.mods button.on small{color:#cfe}.mods button small.none{color:var(--bad)}
+.ftabs{display:flex;gap:6px;margin:10px 0 4px}.ftabs button{flex:1;padding:11px;border-radius:10px;background:var(--chip);font-weight:700}.ftabs button.on{background:var(--brand);color:#fff}
 .flv{margin:10px 0}.fl{display:flex;gap:8px;align-items:center;margin:6px 0}
 .fl .fin{flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:#fff}
 .fl .fname{flex:1;text-align:left;padding:12px 14px;border-radius:10px;background:var(--chip);font-weight:700;font-size:17px}
@@ -269,7 +270,7 @@ function load(){
   }catch(e){storageOk=false;}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], waffles}, (last 4 digits only, typed by staff), voidBy, voidTs,
+/* Fields added after v1 (Dec 11): settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out}], waffles}, (last 4 digits only, typed by staff), voidBy, voidTs,
    kind ("refund-cancelled" records) and refAmt; staff.sys (Administrative account). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
@@ -412,6 +413,11 @@ function isScoop(i){return !!(i&&i.mods&&i.mods.some(function(x){return /waffle/
 function wafflesLeft(){var f=S.flavours;if(!f||f.day!==dayKey(Date.now())||typeof f.waffles!=="number")return null;
   var t=dayKey(Date.now()),n=f.waffles;function cnt(ls){ls.forEach(function(l){if(l.mods.some(function(x){return (x.name||x)==="Waffle cone";}))n-=l.qty;});}
   S.orders.forEach(function(o){if(!o.v&&dayKey(o.ts)===t)cnt(o.lines);});cnt(S.cart);return n;}
+/* Kyle's flavours on Dec 11, used to fill the lists the first time a device has none. */
+var START_ICE=["Cookies + Canes","Maple Roasted Parsnip","Egg Nog","Cherry Cranberry Sorbet"],START_PINT=["Cookies + Canes","Egg Nog","Palm","Chocolate"];
+function isPint(i){return !!(i&&/pint/i.test(i.name)&&!isScoop(i));}
+/* Pint flavours carry over from day to day (S.flavours.pints); ice cream flavours are asked fresh each day. */
+function pintFlavours(){var f=S.flavours;return f&&f.pints?f.pints:START_PINT.map(function(n){return {name:n,out:false};});}
 function todayFlavours(){var f=S.flavours;return f&&f.day===dayKey(Date.now())?f.list:[];}
 function openScoop(item){
   var fl=todayFlavours();
@@ -446,6 +452,11 @@ function scoopAdd(){
   i.mods.forEach(function(x,ix){if(pick.on[ix]&&!/waffle/i.test(x.name))ms.push({name:x.name,price:x.price});});
   closeDlg();addLine(i,ms);
 }
+function openPint(item){pick={item:item,pint:true,fl:null};drawPint();openDlg();}
+function drawPint(){
+  $("dlg").innerHTML='<h2>'+esc(pick.item.name)+'</h2><h3>Pint flavour</h3><div class="mods">'+pintFlavours().map(function(f,ix){return f.out?'<button class="out" disabled>'+esc(f.name)+'<small>All out</small></button>':'<button data-pfl="'+ix+'" class="'+(pick.fl===ix?"on":"")+'">'+esc(f.name)+'</button>';}).join("")+'</div>'+
+    '<div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="padd">Add</button></div>';
+}
 /* ---------- flavours of the day (Kyle, Dec 11) ----------
    S.flavours = {day:"YYYY-MM-DD", list:[{name, out}]}. The first time someone signs in on a new day the register asks
    "What are the flavours today?". The Flavour editor (top right of the register) adds, renames, removes, 86s
@@ -458,24 +469,25 @@ function maybeAskFlavours(){
 }
 function openFlavours(setup){
   var cur=todayFlavours();
-  fe={waffles:!setup&&S.flavours&&S.flavours.day===dayKey(Date.now())&&typeof S.flavours.waffles==="number"?String(S.flavours.waffles):"",setup:setup,set:setup?[]:m(cur),drafts:setup?["",""]:[""],focus:setup?0:null,edit:null,rm:null,reset:false};
+
+  fe={tab:"ice",other:{set:m(pintFlavours()),drafts:[""]},waffles:!setup&&S.flavours&&S.flavours.day===dayKey(Date.now())&&typeof S.flavours.waffles==="number"?String(S.flavours.waffles):"",setup:setup,set:setup?(S.flavours?[]:START_ICE.map(function(n){return {name:n,out:false};})):m(cur),drafts:setup?(S.flavours?["",""]:[""]):[""],focus:setup?0:null,edit:null,rm:null,reset:false};
   drawFlavours();openDlg();
 }
 function drawFlavours(){
-  var y=S.flavours&&S.flavours.day!==dayKey(Date.now())?S.flavours.list:[];
-  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour editor')+'</h2><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, 86 when it runs out, X to remove.')+'</div><div class="flv">';
+  var y=fe.tab==="ice"&&S.flavours&&S.flavours.day!==dayKey(Date.now())?S.flavours.list:[];
+  var h='<h2>'+(fe.setup?'What are the flavours today?':'Flavour editor')+'</h2><div class="ftabs"><button data-ftab="ice" class="'+(fe.tab==="ice"?"on":"")+'">Ice cream</button><button data-ftab="pint" class="'+(fe.tab==="pint"?"on":"")+'">Pints</button></div><div class="note">'+(fe.setup?'Type each flavour. A new box appears as you go. Tap Done when they\'re all in.':'Type in the empty box to add one. Tap a name to fix it, 86 when it runs out, X to remove.')+'</div><div class="flv">';
   fe.set.forEach(function(f,ix){
     if(fe.edit===ix){h+='<div class="fl"><input class="fin" data-fedit="'+ix+'" value="'+esc(f.name)+'" autocomplete="off"><button class="btn" data-act="feok">OK</button></div>';return;}
     if(fe.rm===ix){h+='<div class="fl ask"><span>Remove <b>'+esc(f.name)+'</b>?</span><button class="btn" data-act="fermno">Keep</button><button class="btn danger" data-act="fermyes">Remove</button></div>';return;}
     h+='<div class="fl'+(f.out?' out':'')+'"><button class="fname" data-fname="'+ix+'">'+esc(f.name)+(f.out?' <small>All out</small>':'')+'</button>'+
-      (fe.setup?'':'<button class="btn f86" data-f86="'+ix+'">'+(f.out?'Back in':'86')+'</button>')+'<button class="btn fx" data-frm="'+ix+'" aria-label="Remove">✕</button></div>';
+      (fe.setup&&fe.tab==="ice"?'':'<button class="btn f86" data-f86="'+ix+'">'+(f.out?'Back in':'86')+'</button>')+'<button class="btn fx" data-frm="'+ix+'" aria-label="Remove">✕</button></div>';
   });
   fe.drafts.forEach(function(d,ix){h+='<div class="fl"><input class="fin" data-fdraft="'+ix+'" value="'+esc(d)+'" placeholder="'+(fe.set.length+ix===0?'e.g. Chocolate':'Next flavour')+'" autocomplete="off"></div>';});
-  h+='</div><label class="f">How many waffle cones did you make today?<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>'+
-    (!fe.setup&&wafflesLeft()!=null?'<div class="note">'+Math.max(0,wafflesLeft())+' waffle cones left right now.</div>':'');
+  h+='</div>'+(fe.tab==="ice"?'<label class="f">How many waffle cones did you make today?<input id="feWaf" inputmode="numeric" placeholder="e.g. 12" value="'+esc(fe.waffles)+'" autocomplete="off"></label>'+
+    (!fe.setup&&wafflesLeft()!=null?'<div class="note">'+Math.max(0,wafflesLeft())+' waffle cones left right now.</div>':''):'<div class="note">Pint flavours stay the same day to day until you change them.</div>');
   if(fe.reset)h+='<div class="fl ask"><span>Clear every flavour for today?</span><button class="btn" data-act="feresetno">Cancel</button><button class="btn danger" data-act="feresetyes">Reset all</button></div>';
   h+='<div class="row">'+(fe.setup&&y.length&&!fe.set.length?'<button class="btn" data-act="feyday">Use yesterday\'s</button>':'')+
-    (!fe.setup&&fe.set.length&&!fe.reset?'<button class="btn danger" data-act="fereset">Reset all flavours</button>':'')+
+    (!fe.setup&&fe.set.length&&!fe.reset?'<button class="btn danger" data-act="fereset">Reset all '+(fe.tab==="ice"?"flavours":"pint flavours")+'</button>':'')+
     '<span style="flex:1"></span>'+(fe.setup?'<button class="btn" data-act="feskip">Not now</button>':'')+'<button class="btn primary" data-act="fedone">Done</button></div>';
   $("dlg").innerHTML=h;
   if(fe.focus!=null){var el=document.querySelector('[data-fdraft="'+fe.focus+'"]');if(el){el.focus();var L=el.value.length;try{el.setSelectionRange(L,L);}catch(e){}}}
@@ -496,14 +508,16 @@ function feInput(ix,val){
   var others=fe.drafts.some(function(d,j){return j!==ix&&d.trim();}),last=ix===fe.drafts.length-1;
   if(val.trim()&&(others||last)){feCommit(ix);drawFlavours();}
 }
+function feTab(t){if(t===fe.tab)return;if(fe.edit!=null)feEditSave();feCommit(-1);var cur={set:fe.set,drafts:fe.drafts};fe.set=fe.other.set;fe.drafts=fe.other.drafts;fe.other=cur;fe.tab=t;fe.rm=null;fe.reset=false;fe.focus=null;}
 function feEditSave(){var el=document.querySelector("[data-fedit]");if(el){var t=el.value.trim();if(t)fe.set[fe.edit].name=t;}fe.edit=null;}
 function feDone(){
   if(fe.edit!=null)feEditSave();
   feCommit(-1);
-  if(fe.setup&&!fe.set.length){toast("Type at least one flavour, or tap Not now.");drawFlavours();return;}
+  if(fe.tab==="pint")feTab("ice");
+  if(fe.setup&&!fe.set.length){toast("Type at least one ice cream flavour, or tap Not now.");drawFlavours();return;}
   var wv=String(fe.waffles).trim(),wn=wv===""?null:parseInt(wv,10);
   if(wv!==""&&!(wn>=0&&wn<1000)){toast("Type the waffle cones as a number.");drawFlavours();return;}
-  S.flavours={day:dayKey(Date.now()),list:fe.set};if(wn!=null)S.flavours.waffles=wn;save();fe=null;closeDlg();toast("Flavours saved");
+  S.flavours={day:dayKey(Date.now()),list:fe.set,pints:fe.other.set};if(wn!=null)S.flavours.waffles=wn;save();fe=null;closeDlg();toast("Flavours saved");
 }
 function openItem(){
   $("dlg").innerHTML='<h2>Open item</h2><div class="note">For anything not on the menu.</div>'+
@@ -865,12 +879,14 @@ document.addEventListener("click",function(e){
   var d=t.dataset;
   if(d.tab){show(d.tab);return;}
   if(d.cat!=null){curCat=d.cat;renderRegister();return;}
-  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(isScoop(it))openScoop(it);else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
+  if(d.item){var it=S.menu.filter(function(x){return x.id===d.item;})[0];if(!it)return;if(isScoop(it))openScoop(it);else if(isPint(it)&&pintFlavours().some(function(f){return !f.out;}))openPint(it);else if(it.mods&&it.mods.length)openMods(it);else addLine(it,[]);return;}
   if(d.inc!=null){S.cart[+d.inc].qty++;save();renderCart();return;}
   if(d.dec!=null){var l=S.cart[+d.dec];l.qty--;if(l.qty<=0)S.cart.splice(+d.dec,1);save();renderCart();return;}
   if(d.sfl!=null&&pick){pick.fl[d.sfl]=!pick.fl[d.sfl];drawScoop();return;}
   if(d.scone&&pick){pick.cone=d.scone;drawScoop();return;}
   if(d.smod!=null&&pick){pick.on[d.smod]=!pick.on[d.smod];drawScoop();return;}
+  if(fe&&d.ftab){feTab(d.ftab);drawFlavours();return;}
+  if(d.pfl!=null&&pick){pick.fl=+d.pfl;drawPint();return;}
   if(fe&&d.fname!=null){if(fe.edit!=null)feEditSave();fe.edit=+d.fname;fe.rm=null;fe.focus=null;drawFlavours();return;}
   if(fe&&d.frm!=null){fe.rm=+d.frm;fe.edit=null;fe.focus=null;drawFlavours();return;}
   if(fe&&d.f86!=null){var f8=fe.set[+d.f86];f8.out=!f8.out;fe.focus=null;drawFlavours();return;}
@@ -895,13 +911,14 @@ document.addEventListener("click",function(e){
     case "snext":scoopNext();break;
     case "sback":pick.step--;if(pick.step===1&&!todayFlavours().length)pick.step=2;drawScoop();break;
     case "sadd":scoopAdd();break;
+    case "padd":if(pick.fl==null){toast("Pick a flavour.");break;}var pi=pick.item,pf=pintFlavours()[pick.fl];closeDlg();addLine(pi,[{name:pf.name,price:0}]);break;
     case "flavours":openFlavours(false);break;
     case "feok":feEditSave();drawFlavours();break;
     case "fermno":fe.rm=null;drawFlavours();break;
     case "fermyes":fe.set.splice(fe.rm,1);fe.rm=null;drawFlavours();break;
     case "fereset":fe.reset=true;fe.focus=null;drawFlavours();break;
     case "feresetno":fe.reset=false;drawFlavours();break;
-    case "feresetyes":fe.set=[];fe.drafts=["",""];fe.reset=false;fe.focus=0;drawFlavours();break;
+    case "feresetyes":fe.set=[];fe.drafts=fe.tab==="ice"?["",""]:[""];fe.reset=false;fe.focus=0;drawFlavours();break;
     case "feyday":fe.set=S.flavours.list.map(function(f){return {name:f.name,out:false};});feCommit(-1);drawFlavours();break;
     case "feskip":fe=null;closeDlg();break;
     case "fedone":feDone();break;
