@@ -1,4 +1,4 @@
-# Broken Milk menu, copied from the CPOS back office
+# Brokn Milk menu, copied from the CPOS back office
 
 One-time manual copy, read on 2026-12-09 from the shop's CPOS back office
 (Menu Items, Variations, Modifier Group, Modifiers, Manage Taxes). Nothing was
