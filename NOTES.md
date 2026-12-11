@@ -61,3 +61,4 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 ## Tips (thread #5, Dec 11)
 - Kyle, Dec 11: asked to record tips. New per-order field tip (cents, 0 or missing = none). Owners add or change it in Sales > Details > Tip > Save tip, on any day. Shown on the sale row ("+ $1.50 tip"), as a Tips tile in the day totals, and as a Tip column at the end of the CSV. Tips are not in Total or the payment-type totals (Total stays the menu price).
 - Tips happen on the card machine; the register never asks for them at checkout. Kyle looks each tip up himself in hub.cpos.com and keys it in. Never copy the shop's real tip amounts into the repo or chat.
+- Dec 11: a copy of this app was pushed to kyle-khan/Meat-Department-POS ("Meat Department Beta", own storage key meat_beta_v1, cafe menu as placeholder, not hosted). Kyle parked it the same day: no more work on it for now. Nothing unpushed there.
