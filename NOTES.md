@@ -68,3 +68,7 @@ Shared notes for this project. Add lasting facts and Kyle's decisions here and c
 - Each sale's Details now shows Bill amount, Card fee, Subtotal, HST (card machine), Tip, Total paid, laid out like the machine's Transaction Details. Day totals add Card fees, HST (card machine) and Customers paid tiles; CSV adds the same columns.
 - Maths matches the shop's machine receipts (Kyle's photos, Dec 11): credit fee = 2.49% of the bill rounded to the cent + 10c; Interac debit, cash and gift card have no fee; HST 13% on bill + fee, rounded DOWN to the cent. Checks: $17.00 credit -> fee $0.52, HST $2.27; $8.50 debit -> HST $1.10; $2.85 -> credit $3.41, cash $3.22.
 - New order fields cardFee and termHst (cents) saved at checkout and when the payment type changes. Sales from before this have them worked out from the current settings. settings.feesV 4 sets debit to no fee (the machine shows none, which overrides the earlier 0.06% + 10c note). Fees stay editable in Settings > Card machine fees.
+
+## Tip confirm and sale row total (thread #5, Dec 11)
+- Kyle, Dec 11: each sale row's big number is now the total the customer paid (bill + card fee + HST + tip, like the card machine's Transaction History), with "bill · tip ✓" underneath.
+- A tip counts as confirmed once saved, even as $0.00 (tip field present). Unconfirmed sales show a yellow "Confirm tip?" button (owners only) in place of Details; it opens the sale.

@@ -99,6 +99,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .list .grow{flex:1;min-width:0}
 .list small{color:var(--muted);display:block}
 .void{opacity:.5;text-decoration:line-through}
+.num.big{font-size:20px;text-align:right}
+.num.big small{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.btn.tipq{background:#fde7b0;color:#6b4a00}
 .num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 label.f{display:block;margin:10px 0;font-weight:600;font-size:14px}
 label.f input,label.f select{display:block;width:100%;margin-top:4px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:400;font-size:16px}
@@ -264,6 +267,8 @@ function brk(o){
   var c=(typeof o.cardFee==="number"&&typeof o.termHst==="number")?{fee:o.cardFee,hst:o.termHst}:termCalc(o.total,o.pay);
   var tip=o.tip||0;return {bill:o.total,fee:c.fee,sub:o.total+c.fee,hst:c.hst,tip:tip,paid:o.total+c.fee+c.hst+tip};
 }
+/* A tip is confirmed once it has been saved, even as $0.00 (Kyle, Dec 11). Sales with no tip field yet are unconfirmed. */
+function tipOk(o){return typeof o.tip==="number";}
 function setTerm(o){var c=termCalc(o.total,o.pay);o.cardFee=c.fee;o.termHst=c.hst;}
 function taxOn(){return S.settings.taxOn===true;}
 function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||null;}
@@ -405,8 +410,8 @@ function renderToday(){
     '<div class="row">'+(isAdmin()?'<button class="btn dark" data-act="addpast">+ Add a past sale</button>':'')+'<button class="btn" data-act="csv">Export this day (CSV)</button><button class="btn" data-act="csvall">Export everything</button></div>'+
     '<div id="csvBox"></div>'+
     '<h3>Sales</h3>'+(os.length?'<div class="list">'+os.slice().reverse().map(function(o){
-      return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b> '+payChip(o.pay)+'<small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small><small>'+(o.staff?esc(o.staff):"")+(o.manual?(o.staff?" · ":"")+"entered later":"")+(o.v?" · voided":"")+'</small></div><span class="num">'+money(o.total)+(o.tip?'<small>+ '+money(o.tip)+' tip</small>':'')+'</span>'+
-        '<button class="btn" data-detail="'+o.no+'_'+o.ts+'">Details</button></div>';
+      return '<div class="'+(o.v?"void":"")+'"><div class="grow"><b>#'+o.no+' · '+esc(timeStr(o.ts))+'</b> '+payChip(o.pay)+'<small>'+esc(o.lines.map(function(l){return l.qty+"× "+l.name+(l.mods.length?" ("+l.mods.join(", ")+")":"");}).join(", "))+'</small><small>'+(o.staff?esc(o.staff):"")+(o.manual?(o.staff?" · ":"")+"entered later":"")+(o.v?" · voided":"")+'</small></div><span class="num big">'+money(brk(o).paid)+'<small>'+money(o.total)+' bill'+(tipOk(o)?' · '+money(o.tip)+' tip ✓':'')+'</small></span>'+
+        (!o.v&&!tipOk(o)&&isAdmin()?'<button class="btn tipq" data-detail="'+o.no+'_'+o.ts+'">Confirm tip?</button>':'<button class="btn" data-detail="'+o.no+'_'+o.ts+'">Details</button>')+'</div>';
     }).join("")+'</div>':'<div class="empty">No sales on this day.</div>')+
     (names.length?'<h3>Items sold</h3><div class="list">'+names.map(function(n){return '<div><div class="grow">'+esc(n)+'</div><span class="num">'+sold[n]+'</span></div>';}).join("")+'</div>':'');
 }
@@ -419,7 +424,7 @@ function openDetail(k){
     (o.tax?'<div><div class="grow">'+esc(S.settings.taxName)+'</div><span class="num">'+money(o.tax)+'</span></div>':'')+
     (function(){var b=brk(o);function ln(l,v,bold){return '<div><div class="grow">'+(bold?'<b>'+l+'</b>':l)+'</div><span class="num">'+money(v)+'</span></div>';}
       return ln("Bill amount",b.bill)+(b.fee?ln("Card fee ("+esc(PAY[o.pay]||"")+")",b.fee)+ln("Subtotal",b.sub):'')+ln("HST (card machine)",b.hst)+ln("Tip",b.tip)+ln("Total paid",b.paid,true);})()+'</div>'+
-    (isAdmin()?'<label class="f">Tip (from the card machine or hub.cpos.com)<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(o.tip?(o.tip/100).toFixed(2):'')+'"></label><div class="row"><button class="btn" data-act="savetip">Save tip</button></div>':'')+
+    (isAdmin()?'<label class="f">Tip (from the card machine or hub.cpos.com)'+(tipOk(o)?' ✓ confirmed':' · not confirmed yet')+'<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(tipOk(o)?(o.tip/100).toFixed(2):'')+'"></label><div class="row"><button class="btn" data-act="savetip">'+(tipOk(o)?'Save tip':'Confirm tip')+'</button></div>':'')+
     (isAdmin()?'<div class="note">Paid by (tap to change)</div><div class="mods">'+Object.keys(PAY).map(function(p){return '<button data-repay="'+p+'" class="'+(o.pay===p?"on":"")+'">'+PAY[p]+'</button>';}).join("")+'</div>':'<div class="note">Paid by '+(PAY[o.pay]||"(not set)")+'. An owner can change it or void the sale.</div>')+
     '<div class="row">'+(isAdmin()?'<button class="btn danger" data-act="togglevoid">'+(o.v?"Undo void":"Void this sale")+'</button>':'')+'<span style="flex:1"></span><button class="btn dark" data-act="close">Close</button></div>';
   openDlg();
@@ -677,7 +682,7 @@ document.addEventListener("click",function(e){
     case "savestaff":saveStaff();break;
     case "savetip":var to=findOrder(detailKey);if(to){var tv=String($("tipIn").value).replace(/[$\s]/g,""),tn=tv===""?0:parseFloat(tv);
       if(!isFinite(tn)||tn<0||tn>10000){toast("Type the tip like 1.50");break;}
-      to.tip=Math.round(tn*100);save();openDetail(detailKey);renderToday();toast(to.tip?"Tip saved: "+money(to.tip):"Tip cleared");}break;
+      to.tip=Math.round(tn*100);save();openDetail(detailKey);renderToday();toast("Tip confirmed: "+money(to.tip));}break;
     case "togglevoid":var vo=findOrder(detailKey);if(vo){vo.v=!vo.v;save();openDetail(detailKey);renderToday();}break;
     case "addpast":openPast();break;
     case "startpast":startPast();break;
