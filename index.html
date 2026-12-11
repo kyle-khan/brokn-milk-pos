@@ -74,7 +74,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 @media (max-width:760px){
   #v-register{flex-direction:column}
   .left{min-height:0}
-  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:50vh}
+  .cart{width:auto;border-left:0;border-top:1px solid var(--line);max-height:62vh}
+  .hint{display:none}
+  .pay{flex:none}.pay button{min-height:50px}.pay button.p-voucher{min-height:44px}
   .sum .total{font-size:28px}
   header h1{max-width:100%}
   nav{margin-left:0;width:100%}
@@ -129,6 +131,8 @@ label.f input,label.f select{display:block;width:100%;margin-top:4px;padding:12p
 label.c{display:flex;gap:10px;align-items:center;margin:12px 0;font-weight:600}
 label.c input{width:24px;height:24px}
 .note{color:var(--muted);font-size:14px}
+.adv{margin:16px 0;border:1px solid var(--line);border-radius:12px;padding:4px 14px;background:#fff}
+.adv summary{font-weight:600;color:var(--muted);padding:10px 0;cursor:pointer}
 
 /* modal */
 .ov{position:fixed;inset:0;background:rgba(20,24,28,.5);display:none;align-items:center;justify-content:center;padding:14px;z-index:10}
@@ -277,15 +281,17 @@ function defaults(){
     orders:[],seq:1,cart:[],staff:[],curStaff:null
   };
 }
-var S, storageOk=true, menuUpdated=false;
+var S, storageOk=true, menuUpdated=false, badLoad=false;
 function load(){
-  var d=defaults();
+  var d=defaults(),t=null;
   try{
-    var t=localStorage.getItem(KEY);
+    t=localStorage.getItem(KEY);
     if(t){var o=JSON.parse(t);if(o&&o.menu&&o.settings){S=o;S.orders=S.orders||[];S.cart=S.cart||[];S.seq=S.seq||1;
       if(!(S.menuVer>=MENU_VER)){S.menu=d.menu;S.catColors=d.catColors;S.menuVer=MENU_VER;menuUpdated=true;}
       migrate();return;}}
   }catch(e){storageOk=false;}
+  /* Saved data is there but can't be read (thread #7): keep a copy of it before starting fresh, so it is never just overwritten. */
+  if(t){badLoad=true;try{localStorage.setItem(KEY+"_bad",t);}catch(e){}}
   S=d;migrate();
 }
 /* Fields added after v1 (Dec 11): vouchers, cartV, per order vouchers [{k, sn, amt}] and vCredit, per line vk, menu item voucher, settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out,qty}], cookies:[{name,out,qty}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
@@ -345,6 +351,8 @@ function me(){return S.staff.filter(function(x){return x.id===S.curStaff;})[0]||
 function isSys(){var m=me();return !!(m&&m.sys);}
 function isAdmin(){var m=me();return !!(m&&m.admin);}
 function owners(){return S.staff.filter(function(x){return x.admin;});}
+/* The built-in Administrative account doesn't count: the shop must always keep one owner of its own (thread #7). */
+function realOwners(){return owners().filter(function(x){return !x.sys;});}
 /* Not real security: a PIN only keeps casual hands off. Stored hashed so it isn't readable in a backup. */
 var ADMIN_PINH="daef62b4";
 function pinHash(pin){var h=2166136261;pin="bm-pin:"+pin;for(var i=0;i<pin.length;i++){h^=pin.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(16);}
@@ -616,11 +624,15 @@ function openVTrack(){
    S.flavours = {day:"YYYY-MM-DD", list:[{name, out}]}. The first time someone signs in on a new day the register asks
    "What are the flavours today?". The Flavour editor (top right of the register) adds, renames, removes, 86s
    (out: true, greyed out) and resets them. */
-var fe=null;
-function maybeAskFlavours(){
+var fe=null,askedDay=null;
+/* auto (thread #7): the register was left open and signed in overnight. Ask once when the tablet wakes on a new day,
+   never in the middle of an order, and not again after "Not now". */
+function maybeAskFlavours(auto){
   if(!me()||!S.menu.some(isScoop)||$("ov").classList.contains("on"))return;
-  if(S.flavours&&S.flavours.day===dayKey(Date.now()))return;
-  openFlavours(true);
+  var t=dayKey(Date.now());
+  if(S.flavours&&S.flavours.day===t)return;
+  if(auto&&(askedDay===t||S.cart.length||pastTs||syHold()))return;
+  askedDay=t;openFlavours(true);
 }
 function openFlavours(setup){
   var cur=todayFlavours();
@@ -925,16 +937,18 @@ function renderSettings(){
     '<h3>Staff</h3><p class="note">Each person signs in with their name and PIN. Sales are saved with who rang them in. Owners can also use Menu and Settings, add past sales, change how a sale was paid, undo voids and remove voided sales (with an owner PIN). Anyone can void a sale with their own PIN. The Administrative account has every permission.</p>'+
     '<div class="list">'+S.staff.slice().sort(function(a,b){return (a.sys?1:0)-(b.sys?1:0);}).map(function(x){return '<div><div class="grow"><b>'+esc(x.name)+'</b>'+(x.sys?'<small>All permissions</small>':x.admin?'<small>Owner</small>':'')+(x.id===S.curStaff?'<small>Signed in now</small>':'')+'</div>'+(x.sys?'':'<button class="btn" data-owner="'+esc(x.id)+'">'+(x.admin?"Make staff":"Make owner")+'</button>')+''+(x.sys?'<small>Built in</small>':'<button class="btn" data-pinfor="'+esc(x.id)+'">Change PIN</button><button class="btn danger" data-rmstaff="'+esc(x.id)+'">Remove</button>')+'</div>';}).join("")+'</div>'+
     '<div class="row"><button class="btn dark" data-act="addstaff">+ Add staff</button>'+'</div>'+
-    '<h3>Tax</h3>'+
-    '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to sales (off: the total is just the menu prices)</label>'+
-    '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
-    '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label>'+
-    '<h3>Card machine fees</h3><p class="note">Used only to show what the card machine charged on each saved sale (fee, HST, total paid). The register screen still shows the plain menu total.</p>'+
-    '<label class="f">HST the card machine adds (%)<input id="sTermTax" inputmode="decimal" value="'+esc(S.settings.termTax)+'"></label>'+
-    '<label class="f">Credit fee (%)<input id="sCrPct" inputmode="decimal" value="'+esc(S.settings.fees.credit.pct)+'"></label>'+
-    '<label class="f">Credit flat fee (cents)<input id="sCrFix" inputmode="numeric" value="'+esc(S.settings.fees.credit.fixed)+'"></label>'+
+    /* One place for HST (thread #7): the card machine adds it. The register's own tax switch is kept (same fields) but tucked away. */
+    '<h3>HST and card fees</h3><p class="note">The card machine adds HST and the credit card fee by itself. These numbers don\'t change what customers pay. They only let the register show the same totals as the card machine, on the order screen and on each saved sale.</p>'+
+    '<label class="f">HST (%)<input id="sTermTax" inputmode="decimal" value="'+esc(S.settings.termTax)+'"></label>'+
+    '<label class="f">Credit card fee (%)<input id="sCrPct" inputmode="decimal" value="'+esc(S.settings.fees.credit.pct)+'"></label>'+
+    '<label class="f">Credit card flat fee (cents)<input id="sCrFix" inputmode="numeric" value="'+esc(S.settings.fees.credit.fixed)+'"></label>'+
     '<label class="f">Debit fee (%)<input id="sDbPct" inputmode="decimal" value="'+esc(S.settings.fees.debit.pct)+'"></label>'+
     '<label class="f">Debit flat fee (cents)<input id="sDbFix" inputmode="numeric" value="'+esc(S.settings.fees.debit.fixed)+'"></label>'+
+    '<details class="adv"'+(taxOn()?' open':'')+'><summary>Advanced: add tax on the register too</summary>'+
+    '<p class="note">Leave this off. The card machine already adds HST, so turning this on would charge tax twice.</p>'+
+    '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to the total on the register</label>'+
+    '<label class="f">Tax name<input id="sTaxName" value="'+esc(S.settings.taxName)+'"></label>'+
+    '<label class="f">Tax rate (%)<input id="sTaxRate" inputmode="decimal" value="'+esc(S.settings.taxRate)+'"></label></details>'+
     '<div class="row"><button class="btn dark" data-act="savesettings">Save settings</button></div>'+
     '<h3>Data</h3><p class="note">The menu and orders are kept in this browser on this device. With Online sync on, they are also saved on the shop\'s server and shared with its other signed-in devices. Export the day on the Sales tab before closing up. This screen takes no payments and stores no card details.</p>'+
     '<h3>Move to another device or address</h3><p class="note">Copy a backup here, then paste it into Restore on the other device (or the new web address). It carries the menu, settings and saved orders.</p>'+
@@ -1054,7 +1068,7 @@ document.addEventListener("change",function(e){
 });
 document.addEventListener("click",function(e){
   var t=e.target.closest("button");
-  if(!t){if(e.target.id==="ov")closeDlg();return;}
+  if(!t){if(e.target.id==="ov"&&!fe)closeDlg();return;}
   var d=t.dataset;
   if(d.tab){show(d.tab);return;}
   if(d.cat!=null){curCat=d.cat;renderRegister();return;}
@@ -1086,10 +1100,10 @@ document.addEventListener("click",function(e){
   if(d.pin){pinKey(d.pin);return;}
   if(d.pinfor){openStaff(d.pinfor);return;}
   if(d.owner){var ow=S.staff.filter(function(y){return y.id===d.owner;})[0];if(!ow)return;
-    if(ow.admin&&owners().length<2){toast("There must be at least one owner.");return;}
+    if(ow.admin&&realOwners().length<2){toast("There must be at least one owner.");return;}
     ow.admin=!ow.admin;save();renderLock();if(isAdmin())renderSettings();else show("register");return;}
   if(d.rmstaff){var rs=S.staff.filter(function(y){return y.id===d.rmstaff;})[0];if(!rs)return;
-    if(rs.admin&&owners().length<2){toast("Make someone else an owner before removing the last one.");return;}
+    if(rs.admin&&realOwners().length<2){toast("Make someone else an owner before removing the last one.");return;}
     ask("Remove "+rs.name+"?","They won't be able to sign in. Their past sales keep their name.","Remove",function(){S.staff=S.staff.filter(function(y){return y.id!==rs.id;});if(S.curStaff===rs.id)S.curStaff=null;save();renderLock();renderSettings();});return;}
   switch(d.act){
     case "close":closeDlg();break;
@@ -1123,7 +1137,7 @@ document.addEventListener("click",function(e){
     case "yes":var f=confirmFn;closeDlg();if(f)f();break;
     case "addpick":if(pick){var p=pick;var ms=p.item.mods.filter(function(x,ix){return p.on[ix];}).map(function(x){return {name:x.name,price:x.price};});closeDlg();addLine(p.item,ms);}break;
     case "clear":if(S.cart.length)ask("Clear this order?","Everything in the current order will be removed.","Clear",function(){S.cart=[];S.cartV=[];save();renderCart();});break;
-    case "signout":ask("Sign out?","The next person signs in with their name and PIN.","Sign out",function(){S.curStaff=null;save();renderLock();});break;
+    case "signout":ask("Sign out?","The next person signs in with their name and PIN.","Sign out",function(){S.curStaff=null;pastTs=null;save();renderLock();});break;
     case "notme":lockSel=null;lockPin="";renderLock();break;
     case "firststaff":firstStaff();break;
     case "addstaff":openStaff(null);break;
@@ -1223,6 +1237,8 @@ function api(method,path,body){
       function(e){clearTimeout(t);var x=new Error("Can't reach the internet right now.");x.offline=true;throw x;});
 }
 /* Don't swap data under someone's fingers: wait while a dialog is open or a box is being typed in. */
+/* An answer that isn't the server's (a Wi-Fi sign-in page, say) counts as no internet. */
+function syRows(p){if(!p||!Array.isArray(p.rows)){var x=new Error("Can't reach the shop's server right now.");x.offline=true;throw x;}return p;}
 function syHold(){var a=document.activeElement;return $("ov").classList.contains("on")||!!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA"||a.tagName==="SELECT"));}
 function syRefresh(){
   migrate();localSave();
@@ -1238,7 +1254,7 @@ function syncNow(){
   if(!Y.base){if(!syLink&&!Y.wait)return syFirst();return Promise.resolve();}
   syBusy=true;
   var cur;
-  return api("GET","sync?since="+(Y.since||0)).then(function(p){
+  return api("GET","sync?since="+(Y.since||0)).then(syRows).then(function(p){
     var held=syHold(),changed=false;cur=rowsNow();
     if(p.rows.length&&held){syAgain=true;return;}
     p.rows.forEach(function(r){
@@ -1264,7 +1280,9 @@ function syPush(){
   });
 }
 function syFail(e){
-  if(e.status===401){Y.token=null;Y.base=null;Y.err="Signed out of online sync. Sign in again in Settings.";toast(Y.err);}
+  /* Keep Y.base (thread #7): signing in again then carries on where it left off and uploads the sales made meanwhile,
+     instead of asking which copy to keep. */
+  if(e.status===401){Y.token=null;Y.err="Signed out of online sync. Sales are still saved on this device. Sign in again in Settings.";toast(Y.err);}
   else if(e.offline){Y.off=true;}
   else Y.err=e.message;
 }
@@ -1272,7 +1290,7 @@ function syFail(e){
    ask which to keep. Using the online data saves a copy of this device's data first (bm_register_v1_before_sync). */
 function syFirst(){
   syBusy=true;
-  return api("GET","sync?since=0").then(function(p){
+  return api("GET","sync?since=0").then(syRows).then(function(p){
     /* Nothing online yet: ask before this device's data becomes the shop's data (it must be the shop's register, not a spare device). */
     if(!p.rows.length){
       if($("lock").classList.contains("on")){Y.wait=true;toast("Signed in. Nothing is saved online for this shop yet.");return;}
@@ -1312,7 +1330,7 @@ function syUseOnline(p){
 function syDraw(){
   var b=$("syncBox");if(b)b.innerHTML=syHtml();
   var c=$("syncChip");
-  if(c){c.hidden=!syOn()||!Y.base;c.textContent=Y.err?"⚠ Sync":Y.off?"Offline":"✓ Synced";c.title=Y.last?"Last synced "+timeStr(Y.last):"";}
+  if(c){c.hidden=!syHere()||!Y.base||(!Y.token&&!Y.err);c.textContent=Y.err?"⚠ Sync":Y.off?"Offline":"✓ Synced";c.title=Y.last?"Last synced "+timeStr(Y.last):"";}
 }
 function syHtml(){
   var h='<h3>Online sync</h3>';
@@ -1339,7 +1357,7 @@ function syHtml(){
   return h;
 }
 function syVal(id){var e=$(id);return e?e.value:"";}
-function syDone(j){Y.token=j.token;Y.email=j.email;Y.boss=(j.shops||[]).indexOf("*")>=0;Y.base=null;Y.wait=false;Y.err="";ySave();syDraw();syncNow();}
+function syDone(j){Y.token=j.token;Y.email=j.email;Y.boss=(j.shops||[]).indexOf("*")>=0;Y.wait=false;Y.err="";ySave();syDraw();syncNow();}
 function syLoadUsers(){api("GET","users").then(function(j){syUsers=j.users;syDraw();},function(e){toast(e.message);});}
 document.addEventListener("click",function(e){
   var t=e.target.closest("button");if(!t)return;
@@ -1363,10 +1381,15 @@ document.addEventListener("click",function(e){
 /* Header chip shows the sync state at a glance. */
 (function(){var h=document.querySelector("header"),w=$("who");if(!h)return;var c=document.createElement("span");c.id="syncChip";c.className="syncchip";c.hidden=true;h.insertBefore(c,w);})();
 window.addEventListener("online",function(){syncSoon(500);});
-document.addEventListener("visibilitychange",function(){if(!document.hidden)syncSoon(300);});
-setInterval(function(){if(!document.hidden)syncNow();},20000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden){syncSoon(300);maybeAskFlavours(true);}});
+setInterval(function(){if(!document.hidden){syncNow();maybeAskFlavours(true);}},20000);
 if(syHere()&&!Y.token)api("GET","status").then(function(j){syStatus=j;syDraw();},function(){});
-load();save();
+load();
+/* Unreadable saved data and this device was syncing: unlink, so the next sync reloads the shop's online copy
+   instead of uploading an empty register over it. */
+if(badLoad&&Y.base){Y.base=null;Y.wait=false;ySave();}
+save();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}catch(e){}
 $("shop").textContent=S.settings.shop;
 renderRegister();
 renderLock();
