@@ -294,7 +294,7 @@ function load(){
   if(t){badLoad=true;try{localStorage.setItem(KEY+"_bad",t);}catch(e){}}
   S=d;migrate();
 }
-/* Fields added after v1 (Dec 11): vouchers, cartV, per order vouchers [{k, sn, amt}] and vCredit, per line vk, menu item voucher, settings.taxOn, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out,qty}], cookies:[{name,out,qty}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
+/* Fields added after v1 (Dec 11): vouchers, cartV, per order vouchers [{k, sn, amt}] and vCredit, per line vk, menu item voucher, settings.taxOn, settings.vTaxIn, per order vAdj, staff, curStaff, and per order pay/staff/staffId/manual, tip, cardFee, termHst, card4, plus top-level flavours {day, list:[{name,out}], pints:[{name,out,qty}], cookies:[{name,out,qty}], waffles}, waffleLog {day: made}, (last 4 digits only, typed by staff), voidBy, voidTs,
    kind ("refund-cancelled" records) and refAmt; staff.sys (Administrative account). */
 /* Kyle, Dec 11 (thread #5): card-fee quotes removed again; the register shows the plain menu total. Devices that ran that
    version keep settings.fees, feesV, termTax and per order paid/fee in their saved data. They are left in place, unused. */
@@ -421,9 +421,10 @@ function renderCart(){
   }).join(""):'<div class="empty">Tap an item to start an order.</div>';
   if(!S.cart.length&&S.cartV.length)S.cartV=[];
   if(S.menu.some(function(i){return i.voucher&&(curCat==="All"||i.cat===curCat);}))renderGrid();
-  var c0=calc(S.cart),va=vAlloc(S.cart,S.cartV),c={sub:c0.sub,tax:c0.tax,total:c0.total-va.total};
+  var c0=calc(S.cart),va=vAlloc(S.cart,S.cartV),c={sub:c0.sub,tax:c0.tax,total:c0.total-va.total},adj=vAdj(S.cart,c.total),left0=c.total;c.total-=adj;
   $("sum").innerHTML=(S.cartV.length?'<div><span>Order</span><span>'+money(c0.total)+'</span></div>'+S.cartV.map(function(v,ix){return '<div class="vrow"><span>'+esc(vName(v))+'</span><span>−'+money(va.amts[ix])+'</span></div>';}).join(""):'')+(taxOn()?'<div><span>Subtotal</span><span>'+money(c.sub)+'</span></div>'+
     '<div><span>'+esc(S.settings.taxName)+' '+esc(S.settings.taxRate)+'%</span><span>'+money(c.tax)+'</span></div>':'')+
+    (adj?'<div><span>Voucher price includes HST</span><span>−'+money(adj)+'</span></div>':'')+
     '<div class="total"><span>Enter into terminal</span><span>'+money(c.total)+'</span></div>'+
     /* What the customer will pay on the card machine (Kyle, Dec 11). Same maths as the saved sale (termCalc). */
     (c.total>0?(function(){var cr=termCalc(c.total,"credit"),db=termCalc(c.total,"debit"),ca=termCalc(c.total,"cash");
@@ -432,7 +433,7 @@ function renderCart(){
         (dbT===caT?'<div class="pays"><span>Debit/cash</span><span>'+money(c.total)+' + tax ('+money(caT)+')</span></div>':
           '<div class="pays"><span>Debit</span><span>'+money(dbT)+'</span></div><div class="pays"><span>Cash</span><span>'+money(c.total)+' + tax ('+money(caT)+')</span></div>');})():'');
   /* When vouchers cover the whole order, only the Vouchers button can save it. */
-  [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length||(S.cartV.length&&c.total<=0&&b.dataset.pay!=="voucher");});
+  [].forEach.call(document.querySelectorAll("#payBtns button"),function(b){b.disabled=!S.cart.length||(S.cartV.length&&left0<=0&&b.dataset.pay!=="voucher");});
 }
 function addLine(item,mods){
   var sig=item.id+"|"+mods.map(function(x){return x.name;}).join("|");
@@ -574,6 +575,21 @@ function vAlloc(lines,vs){
     if(best>=0)used[best]++;var a=Math.max(0,Math.min(bv,cap-tot));tot+=a;amts.push(a);});
   return {amts:amts,total:tot};
 }
+/* Voucher prices include HST (Kyle, Dec 11, thread #7). The card machine adds HST to whatever is keyed in and its settings
+   stay as they are, so when a voucher is SOLD the register shows a lower amount to key in: the machine's HST then brings
+   the customer back to the voucher's price ($17.95 -> key $15.89; $8.50 -> key $7.53). Other items on the same order are
+   unchanged. vAdj = cents taken off; saved on the sale as vAdj, and the sale's total stays "what was keyed in".
+   Off when settings.vTaxIn is false, when the register adds its own tax, or when the machine's HST is 0. */
+function vAdj(lines,left){
+  var rate=Number(S.settings.termTax)||0,V=0;
+  if(S.settings.vTaxIn===false||taxOn()||!(rate>0))return 0;
+  lines.forEach(function(l){if(l.vk)V+=lineUnit(l)*l.qty;});
+  if(!(V>0)||left<V)return 0;
+  function h(x){return Math.floor(x*rate/100+1e-6);}
+  var R=left-V,target=R+h(R)+V,x=R;
+  while(x<left&&x+h(x)<target)x++;
+  return left-x;
+}
 var vp=null;
 function openVouchers(){if(!S.cart.length){toast("Add the items first.");return;}vp={step:S.cartV.length?"list":"pick"};drawVouchers();openDlg();}
 function drawVouchers(){
@@ -588,7 +604,7 @@ function drawVouchers(){
   }else h+='<button class="vplus" data-act="vmore" aria-label="Add another voucher">+</button>';
   h+='<div class="tcard"><div class="kv"><span>Order</span><span>'+money(c.total)+'</span></div><div class="kv"><span>Vouchers</span><span>−'+money(va.total)+'</span></div><div class="kv tot"><span>'+(left>0?'Left to pay':'Nothing left to pay')+'</span><span>'+money(left)+'</span></div></div>';
   h+='<div class="row"><span style="flex:1"></span>'+(S.cartV.length&&left<=0?'<button class="btn primary" data-act="vsave">Save sale</button>':'<button class="btn dark" data-act="close">'+(S.cartV.length?'Done, pay the rest':'Close')+'</button>')+'</div>';
-  if(S.cartV.length&&left>0)h+='<div class="note">Key '+money(left)+' into the card machine, then tap how they paid.</div>';
+  if(S.cartV.length&&left>0)h+='<div class="note">Key '+money(left-vAdj(S.cart,left))+' into the card machine, then tap how they paid.</div>';
   $("dlg").innerHTML=h;
 }
 function vAdd(k,sn){var v={k:k};if(sn)v.sn=sn;S.cartV.push(v);save();renderCart();vp.step="list";drawVouchers();}
@@ -727,17 +743,18 @@ var pastTs=null;
 function longDate(ts){var d=new Date(ts);return MON[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear()+" "+timeStr(ts);}
 function finish(pay){
   if(!S.cart.length||!PAY[pay])return;
-  var c=calc(S.cart),who=me(),va=vAlloc(S.cart,S.cartV),left=c.total-va.total;
+  var c=calc(S.cart),who=me(),va=vAlloc(S.cart,S.cartV),left=c.total-va.total,adj=vAdj(S.cart,left);
   if(pay==="voucher"&&!(S.cartV.length&&left<=0)){openVouchers();return;}
   if(pay!=="voucher"&&S.cartV.length&&left<=0)pay="voucher";
-  var o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){var r={name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};if(l.vk)r.vk=l.vk;return r;}),sub:c.sub,tax:c.tax,total:left,v:false,
+  var o={no:S.seq,ts:pastTs||Date.now(),lines:S.cart.map(function(l){var r={name:l.name,qty:l.qty,unit:lineUnit(l),mods:l.mods.map(function(x){return x.name;})};if(l.vk)r.vk=l.vk;return r;}),sub:c.sub,tax:c.tax,total:left-adj,v:false,
     pay:pay,staff:who?who.name:"",staffId:who?who.id:null};
   /* Vouchers taken (Kyle, Dec 11): total is what was left to key into the card machine; vCredit is what the vouchers covered. */
   if(S.cartV.length){o.vouchers=S.cartV.map(function(v,ix){var r={k:v.k,amt:va.amts[ix]};if(v.sn)r.sn=v.sn;return r;});o.vCredit=va.total;}
+  if(adj)o.vAdj=adj;
   if(pastTs)o.manual=true;
   setTerm(o);
   S.orders.push(o);
-  toast("Sale #"+saleNo(o)+" saved · "+PAY[pay]+" · "+money(left)+(o.vCredit?" after vouchers":"")+(pastTs?" · "+longDate(pastTs):""));
+  toast("Sale #"+saleNo(o)+" saved · "+PAY[pay]+" · "+money(o.total)+(o.vCredit?" after vouchers":"")+(pastTs?" · "+longDate(pastTs):""));
   if(pastTs){pastTs=null;}
   S.seq++;S.cart=[];S.cartV=[];save();renderCart();
 }
@@ -794,7 +811,8 @@ function openDetail(k){
     '<div class="tcard"><h4>Card Details</h4>'+kv("Card",o.card4?'**** '+esc(o.card4):'<i>not entered</i>')+'</div>'+
     '<div class="tcard"><h4>Items</h4>'+o.lines.map(function(l){return kv(l.qty+'× '+esc(l.name)+(l.mods.length?'<br><small>'+esc(l.mods.join(", "))+'</small>':''),money(l.unit*l.qty));}).join("")+
       (o.tax?kv(esc(S.settings.taxName)+" (register)",money(o.tax)):'')+
-      (o.vouchers||[]).map(function(v){return kv("Voucher: "+esc(vName(v)),"−"+money(v.amt));}).join("")+'</div>'+
+      (o.vouchers||[]).map(function(v){return kv("Voucher: "+esc(vName(v)),"−"+money(v.amt));}).join("")+
+      (o.vAdj?kv("Voucher price includes HST","−"+money(o.vAdj)):'')+'</div>'+
     (isAdmin()&&!o.v?'<label class="f">Tip (from the card machine or hub.cpos.com)<input id="tipIn" inputmode="decimal" placeholder="0.00" value="'+(tipOk(o)?(o.tip/100).toFixed(2):'')+'"></label>'+
       '<label class="f">Card last 4 digits (optional)<input id="card4In" inputmode="numeric" maxlength="4" placeholder="1945" value="'+esc(o.card4||"")+'"></label>'+
       '<div class="row"><button class="btn dark" data-act="savetip">'+(tipOk(o)?'Save':'Confirm tip')+'</button></div>':'')+
@@ -944,6 +962,7 @@ function renderSettings(){
     '<label class="f">Credit card flat fee (cents)<input id="sCrFix" inputmode="numeric" value="'+esc(S.settings.fees.credit.fixed)+'"></label>'+
     '<label class="f">Debit fee (%)<input id="sDbPct" inputmode="decimal" value="'+esc(S.settings.fees.debit.pct)+'"></label>'+
     '<label class="f">Debit flat fee (cents)<input id="sDbFix" inputmode="numeric" value="'+esc(S.settings.fees.debit.fixed)+'"></label>'+
+    '<label class="c"><input type="checkbox" id="sVTaxIn"'+(S.settings.vTaxIn===false?"":" checked")+'> Voucher prices include HST (when a voucher is sold, the register shows a lower amount to key in, so the customer pays the price on the voucher)</label>'+
     '<details class="adv"'+(taxOn()?' open':'')+'><summary>Advanced: add tax on the register too</summary>'+
     '<p class="note">Leave this off. The card machine already adds HST, so turning this on would charge tax twice.</p>'+
     '<label class="c"><input type="checkbox" id="sTaxOn"'+(taxOn()?" checked":"")+'> Add tax to the total on the register</label>'+
@@ -1170,6 +1189,7 @@ document.addEventListener("click",function(e){
       S.settings.shop=$("sShop").value.trim()||"Register";
       S.settings.taxName=$("sTaxName").value.trim()||"Tax";
       S.settings.taxOn=$("sTaxOn").checked;
+      S.settings.vTaxIn=$("sVTaxIn").checked;
       function num(id,max,dflt){var v=parseFloat($(id).value);return isFinite(v)&&v>=0&&v<=max?v:dflt;}
       S.settings.termTax=num("sTermTax",30,13);
       S.settings.fees={credit:{pct:num("sCrPct",20,2.49),fixed:Math.round(num("sCrFix",500,10))},debit:{pct:num("sDbPct",20,0),fixed:Math.round(num("sDbFix",500,0))}};
